@@ -24,14 +24,13 @@
         android:layout_height="78dp">
 
 
-
         <ImageView
-            android:background="@drawable/modify_dialog_direct_click_center_back"
-            android:layout_centerInParent="true"
             android:id="@+id/modify_dialog_direct_click_center"
-            android:src="@drawable/modify_dialog_direct_click_center"
             android:layout_width="40dp"
-            android:layout_height="40dp"/>
+            android:layout_height="40dp"
+            android:layout_centerInParent="true"
+            android:background="@drawable/modify_dialog_direct_click_center_back"
+            android:src="@drawable/modify_dialog_direct_click_center" />
 
         <TextView
             android:textSize="12sp"

@@ -89,7 +89,7 @@ public class ApplyDialog {
 
     @SuppressLint("MissingInflatedId")
     public List<DirectMappingEntity> applyDirect(){
-        params.width = 80;
+        params.width = 100;
         params.height = 100;
         List<DirectMappingEntity> directMappingEntities = new ArrayList<>();
         List<Plan> plans = LitePal.where("planName = ?",planName).find(Plan.class);
@@ -138,6 +138,8 @@ public class ApplyDialog {
                     TextView apply_dialog_tap_click_edit = view.findViewById(R.id.apply_dialog_tap_click_edit);
                     if(TextUtils.equals(entity.getKeyValue()," ")){
                         apply_dialog_tap_click_edit.setText("Space");
+                        apply_dialog_tap_click_edit.setTextSize(10);
+
                     } else {
                         apply_dialog_tap_click_edit.setText(entity.getKeyValue());
                     }

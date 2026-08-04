@@ -79,6 +79,10 @@ public class DirectionController {
     }
 
     public void startWorkThread(){
+        if (handlerThread != null && handlerThread.isAlive()) {
+            Log.w(TAG, "already startWorkThread: ");
+            return;
+        }
         handlerThread.start();
         workHandler = new Handler(handlerThread.getLooper()){
             @Override

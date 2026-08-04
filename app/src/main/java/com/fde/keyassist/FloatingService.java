@@ -184,6 +184,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
     @Nullable
     @Override
     public IBinder onBind(Intent intent) {
+        closeCursor();
         return null;
     }
 
@@ -203,7 +204,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
 //        openTaskBar();
         DirectionController.getInstance().startWorkThread();
         taskClickAction = new IntentFilter("task_click_action");
-        registerReceiver(taskClickReceiver, taskClickAction);
+        registerReceiver(taskClickReceiver, taskClickAction, Context.RECEIVER_EXPORTED);
     }
 
     private BroadcastReceiver taskClickReceiver = new BroadcastReceiver() {
@@ -223,6 +224,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
     @Override
     public void onDestroy() {
         super.onDestroy();
+        closeCursor();
         unregisterReceiver(taskClickReceiver);
     }
 
