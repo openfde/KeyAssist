@@ -24,6 +24,7 @@
     <string name="import_plan">导入方案</string>
     <string name="add_plan">新增方案</string>
     <string name="export_plan">导出方案</string>
+    <string name="overlay_permission_tip">请允许本应用显示在其他应用上层</string>
     <!-- TODO: Remove or change this placeholder text -->
     <string name="hello_blank_fragment">Hello blank fragment</string>
 </resources>

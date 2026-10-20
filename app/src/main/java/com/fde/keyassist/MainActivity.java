@@ -17,12 +17,16 @@ import android.content.pm.PackageManager;
 import android.database.sqlite.SQLiteDatabase;
 import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
+import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.ImageView;
+import android.widget.Toast;
 
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
@@ -44,6 +48,9 @@ import android.graphics.Color;
 public class MainActivity extends Activity{
 
     private static final String TAG = "MainActivity";
+
+    // 是否正在等待用户授予悬浮窗（显示在其他应用上层）权限
+    private boolean pendingOverlayPermission = false;
 
 
 
@@ -67,18 +74,59 @@ public class MainActivity extends Activity{
             ActivityCompat.requestPermissions(this, new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 1);
         }
         Intent intent = new Intent(MainActivity.this,FloatingService.class);
-        startService(intent);
+        if (Settings.canDrawOverlays(this)) {
+            startService(intent);
 
-
-        // 隐藏状态栏
+            // 隐藏状态栏
 //        DecorView decorView = (DecorView) getWindow().getDecorView();
 //        decorView.startFullScreenWindow();
 ////        getWindow().setBackgroundDrawable(new ColorDrawable(Color.argb(255, 255, 255, 255)));
 //        getWindow().setBackgroundDrawable(new ColorDrawable(Color.argb(1, 255, 255, 255)));
-
 //        setContentView(R.layout.layout_main);
-        moveTaskToBack(true);
-        getWindow().getDecorView().postDelayed(this::finish, 0);
+            moveTaskToBack(true);
+            getWindow().getDecorView().postDelayed(this::finish, 0);
+        } else {
+            // Android 8.0+ 的 TYPE_APPLICATION_OVERLAY 需要"显示在其他应用上层"权限，
+            // 未授权直接 addView 会抛 BadTokenException 导致进程崩溃，先引导用户授权
+            pendingOverlayPermission = true;
+            requestOverlayPermission();
+        }
+    }
+
+    /**
+     * 跳转到"显示在其他应用上层"授权页面
+     */
+    private void requestOverlayPermission() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:" + getPackageName()));
+            if (intent.resolveActivity(getPackageManager()) == null) {
+                // 部分系统没有带 package 参数的界面，退回到通用授权页
+                intent = new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION);
+            }
+            startActivity(intent);
+        } catch (Exception e) {
+            Log.e(TAG, "requestOverlayPermission: 无法打开悬浮窗授权页面", e);
+            Toast.makeText(this, R.string.overlay_permission_tip, Toast.LENGTH_LONG).show();
+        }
+    }
+
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!pendingOverlayPermission) {
+            return;
+        }
+        if (Settings.canDrawOverlays(this)) {
+            // 用户已授权，启动悬浮窗服务
+            pendingOverlayPermission = false;
+            startService(new Intent(MainActivity.this, FloatingService.class));
+            moveTaskToBack(true);
+            getWindow().getDecorView().postDelayed(this::finish, 0);
+        } else {
+            Toast.makeText(this, R.string.overlay_permission_tip, Toast.LENGTH_LONG).show();
+        }
     }
 
 

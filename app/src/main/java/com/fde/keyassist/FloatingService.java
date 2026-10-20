@@ -195,6 +195,10 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         SQLiteDatabase db = LitePal.getDatabase();
 
         showFloatView();
+        if (floatView == null) {
+            // 没有悬浮窗权限时不再初始化悬浮按钮，避免空指针
+            return;
+        }
         applyDialog = new ApplyDialog(Constant.planName, this);
         // 导入预设按键
         FileUtil.league(this);
@@ -209,6 +213,12 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
 
     @SuppressLint("ClickableViewAccessibility")
     private void showFloatView() {
+        // Android 8.0+ 添加 TYPE_APPLICATION_OVERLAY 窗口需要"显示在其他应用上层"权限，
+        // 未授权时 addView 会抛 BadTokenException 导致服务启动失败（进程崩溃）
+        if (!Settings.canDrawOverlays(this)) {
+            Log.e(TAG, "showFloatView: 缺少悬浮窗权限(SYSTEM_ALERT_WINDOW)，跳过创建悬浮窗");
+            return;
+        }
         floatView = LayoutInflater.from(this).inflate(R.layout.background_window,null,false);
         floatParams = createFloatLayoutParams();
         floatWindow = createFloatWindow(50, 50, floatView, floatParams);

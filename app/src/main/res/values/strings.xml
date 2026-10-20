@@ -35,5 +35,6 @@
     <string name="import_plan">Import scheme</string>
     <string name="add_plan">Add scheme</string>
     <string name="export_plan">Export scheme</string>
+    <string name="overlay_permission_tip">Please allow this app to display over other apps</string>
 
 </resources>
