@@ -33,6 +33,7 @@ import com.fde.keyassist.entity.KeyMappingEntity;
 import com.fde.keyassist.entity.Plan;
 import com.fde.keyassist.entity.ScaleMappingEntity;
 import com.fde.keyassist.util.Constant;
+import com.fde.keyassist.util.PlanSwitcher;
 
 import org.litepal.LitePal;
 
@@ -79,7 +80,7 @@ public class PlaySpinnerAdapter extends RecyclerView.Adapter<PlaySpinnerAdapter.
                     // 同步内存中的列表，保证后续绑定的显示名正确
                     plan.setPlanName(newName);
                     if (oldName != null && oldName.equals(Constant.planName)) {
-                        Constant.planName = newName;
+                        PlanSwitcher.setCurrentPlan(textView.getContext(), newName);
                         textView.setText(newName);
                     }
                 }
@@ -97,7 +98,8 @@ public class PlaySpinnerAdapter extends RecyclerView.Adapter<PlaySpinnerAdapter.
                     // 处理点击事件
                     // 返回 true 表示事件被消费，避免继续传递到焦点处理逻辑
                     textView.setText(holder.key_mapping_plan_text.getText());
-                    Constant.planName = holder.key_mapping_plan_text.getText().toString();
+                    PlanSwitcher.setCurrentPlan(textView.getContext(),
+                            holder.key_mapping_plan_text.getText().toString());
                     FloatingService.closePopupWindow();
 
                     return true;
@@ -148,10 +150,11 @@ public class PlaySpinnerAdapter extends RecyclerView.Adapter<PlaySpinnerAdapter.
                     // 删除的是当前选中的方案时，自动切换到第一个可用方案
                     if (planName.equals(Constant.planName)) {
                         if (plans.isEmpty()) {
-                            Constant.planName = "";
+                            PlanSwitcher.setCurrentPlan(textView.getContext(), "");
                             textView.setText("");
                         } else {
-                            Constant.planName = plans.get(0).getPlanName();
+                            PlanSwitcher.setCurrentPlan(textView.getContext(),
+                                    plans.get(0).getPlanName());
                             textView.setText(Constant.planName);
                         }
                     }

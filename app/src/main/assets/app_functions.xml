@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    KeyAssist AppFunctions 声明（v2 动态 schema 格式）。
+
+    该文件通过 AndroidManifest.xml 中 AppFunctionService 的
+    android.app.appfunctions.v2 属性引用；字段定义见 app_functions_schema.xsd。
+-->
+<appfunctions>
+    <AppFunctionStaticMetadata>
+        <!-- AppSearch 文档 ID（最终保存为 com.fde.keyassist/switch_plan） -->
+        <id>switch_plan</id>
+        <!-- Agent 调用时使用的函数标识 -->
+        <functionId>switch_plan</functionId>
+        <schemaName>switchPlan</schemaName>
+        <schemaVersion>1</schemaVersion>
+        <schemaCategory>key_assist</schemaCategory>
+        <enabledByDefault>true</enabledByDefault>
+        <restrictCallersWithExecuteAppFunctions>false</restrictCallersWithExecuteAppFunctions>
+
+        <description>
+            切换 KeyAssist 当前使用的按键映射配置方案（游戏配置）。
+            当用户说“切换配置到王者荣耀”“切换到王者荣耀配置”或“换回王者荣耀按键”时调用此函数。
+            不传 planName 时默认切换到“王者荣耀”。
+        </description>
+
+        <parameters>
+            <id>planName</id>
+            <name>planName</name>
+            <isRequired>false</isRequired>
+            <description>目标配置方案名称，例如“王者荣耀”。可选，不传时默认使用“王者荣耀”。</description>
+            <dataTypeMetadata>
+                <id>planName_type</id>
+                <type>8</type>
+                <isNullable>true</isNullable>
+                <description>配置方案名称，字符串。</description>
+            </dataTypeMetadata>
+        </parameters>
+
+        <response>
+            <id>response</id>
+            <isNullable>false</isNullable>
+            <description>切换结果说明，包含最终使用的方案名。</description>
+            <valueType>
+                <id>response_type</id>
+                <type>8</type>
+                <isNullable>false</isNullable>
+                <description>结果文字说明，字符串。</description>
+            </valueType>
+        </response>
+    </AppFunctionStaticMetadata>
+</appfunctions>

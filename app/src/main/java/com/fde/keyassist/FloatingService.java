@@ -24,7 +24,9 @@ import android.graphics.Rect;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
 import android.os.Environment;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.Parcel;
 import android.os.Parcelable;
 import android.os.ParcelableParcel;
@@ -68,6 +70,7 @@ import com.fde.keyassist.event.EventUtils;
 import com.fde.keyassist.util.Constant;
 import com.fde.keyassist.util.DensityUtil;
 import com.fde.keyassist.util.FileUtil;
+import com.fde.keyassist.util.PlanSwitcher;
 
 import org.litepal.LitePal;
 import org.w3c.dom.Document;
@@ -97,6 +100,10 @@ import javax.xml.parsers.DocumentBuilderFactory;
 public class FloatingService extends Service implements View.OnClickListener,AdapterView.OnItemSelectedListener{
 
     private static final String TAG = "FlatingService";
+
+    // AppFunction 与悬浮窗在同一个进程内，直接持有实例即可在切换方案时即时刷新界面
+    private static FloatingService instance;
+
     private boolean isMainWindow = false; // 是否显示了主界面
     private View mainView;
     private WindowManager.LayoutParams mainParams;
@@ -192,7 +199,12 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
     @Override
     public void onCreate() {
         super.onCreate();
+        instance = this;
         SQLiteDatabase db = LitePal.getDatabase();
+
+        // 导入预设按键，并恢复上次选择的方案（首次启动默认“王者荣耀”）
+        FileUtil.league(this);
+        Constant.planName = PlanSwitcher.getCurrentPlan(this);
 
         showFloatView();
         if (floatView == null) {
@@ -200,12 +212,108 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
             return;
         }
         applyDialog = new ApplyDialog(Constant.planName, this);
-        // 导入预设按键
-        FileUtil.league(this);
         int heigh = getScreenHeight(this);
         floatParams.y = heigh-100;
         floatWindow.updateViewLayout(floatView,floatParams);
 //        openTaskBar();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && PlanSwitcher.ACTION_SWITCH_PLAN.equals(intent.getAction())) {
+            String planName = intent.getStringExtra(PlanSwitcher.EXTRA_PLAN_NAME);
+            if (planName != null && !planName.trim().isEmpty()) {
+                switchPlan(planName.trim());
+            }
+        }
+        return super.onStartCommand(intent, flags, startId);
+    }
+
+    /**
+     * 供 AppFunction 调用：如果悬浮窗正在运行，立即把当前方案切换过去。
+     *
+     * @return true 表示悬浮窗正在运行并已刷新；false 表示悬浮窗未运行，方案已持久化，
+     *         下次启动时生效
+     */
+    public static boolean applyPlanChange(String planName) {
+        final FloatingService service = instance;
+        if (service == null) {
+            return false;
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            service.switchPlan(planName);
+        } else {
+            new Handler(Looper.getMainLooper()).post(() -> service.switchPlan(planName));
+        }
+        return true;
+    }
+
+    /**
+     * 切换当前方案并刷新悬浮窗中的显示。调用方必须在主线程。
+     */
+    private void switchPlan(String planName) {
+        if (planName == null || planName.trim().isEmpty()) {
+            return;
+        }
+        planName = planName.trim();
+        Constant.planName = planName;
+
+        if (key_mapping_plan_text != null) {
+            key_mapping_plan_text.setText(planName);
+        }
+        closePopupWindow();
+
+        // 正在编辑时放弃未保存的修改，避免继续保存到旧方案
+        if (!editAndCancal && modifyDialog != null) {
+            modifyDialog.cancel();
+            modifyDialog = null;
+            isChange = false;
+            editAndCancal = true;
+            applyClick = true;
+            exitClick = true;
+            if (key_mapping_edit_cancel != null) {
+                key_mapping_edit_cancel.setText(getString(R.string.edit));
+            }
+            if (key_mapping_hide_save != null) {
+                key_mapping_hide_save.setText(getString(R.string.hide));
+            }
+            if (key_mapping_apply_and_cancel != null) {
+                key_mapping_apply_and_cancel.setText(getString(R.string.apply));
+                key_mapping_apply_and_cancel.setTextColor(Color.parseColor("#FFFFFF"));
+            }
+            if (key_mapping_exit != null) {
+                key_mapping_exit.setTextColor(Color.parseColor("#FFFFFF"));
+            }
+            if (key_mapping_tap_click != null) {
+                setButtonBack(null);
+                setCursorBack(false);
+                setDialogBack(false);
+            }
+        }
+
+        if (applyDialog != null) {
+            applyDialog.cancal();
+        }
+        applyDialog = new ApplyDialog(planName, this);
+
+        // 已经应用配置时，立即换成新方案的按键映射覆盖层
+        if (isApply) {
+            keyMappingEntities = applyDialog.applyTapClick();
+            directMappingEntities = applyDialog.applyDirect();
+            doubleClickMappingEntities = applyDialog.applyDoubleClick();
+            scaleMappingEntities = applyDialog.applyScaleClick();
+            amplifyMappingEntities = applyDialog.applyAmplifyClick();
+            if (applyDialog.applyCursor()) {
+                openCursor();
+            } else {
+                closeCursor();
+            }
+            if (applyDialog.applyDialog()) {
+                openTaskBar();
+            } else {
+                closeTaskbar();
+            }
+        }
     }
 
 
@@ -1117,6 +1225,9 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
 
     @Override
     public void onDestroy() {
+        if (instance == this) {
+            instance = null;
+        }
         // 退出/服务被销毁时复位开关，避免鼠标那一路一直停在"注入模式"
         // （注意：被 force-stop 或进程被杀时不会走到这里，属性会在重启后恢复默认值）
         closeCursor();

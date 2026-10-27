@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+    KeyAssist AppFunctions 的 AppSearch schema 定义。
+    系统 AppsIndexer 通过 AndroidManifest 中 AppFunctionService 的
+    android.app.appfunctions.schema 属性读取此文件。
+-->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+
+    <!-- 参数/返回值中使用的数据类型描述 -->
+    <xs:documentType name="AppFunctionDataTypeMetadataDocument">
+        <xs:element name="type" cardinality="3" type="xs:long" />
+        <xs:element name="isNullable" cardinality="2" type="xs:boolean" />
+        <xs:element name="description" cardinality="2" type="xs:string" />
+    </xs:documentType>
+
+    <!-- 自定义对象类型（当前未使用，保留以便后续扩展） -->
+    <xs:documentType name="AppFunctionNamedDataTypeMetadataDocument">
+        <xs:element name="name" cardinality="2" type="xs:string" />
+        <xs:element name="dataTypeMetadata" cardinality="2"
+            type="appfn:AppFunctionDataTypeMetadataDocument" />
+    </xs:documentType>
+
+    <!-- 函数参数 -->
+    <xs:documentType name="AppFunctionParameterMetadataDocument">
+        <xs:element name="name" cardinality="2" type="xs:string" />
+        <xs:element name="isRequired" cardinality="2" type="xs:boolean" />
+        <xs:element name="description" cardinality="2" type="xs:string" />
+        <xs:element name="dataTypeMetadata" cardinality="2"
+            type="appfn:AppFunctionDataTypeMetadataDocument" />
+    </xs:documentType>
+
+    <!-- 函数返回值 -->
+    <xs:documentType name="AppFunctionResponseMetadataDocument">
+        <xs:element name="isNullable" cardinality="2" type="xs:boolean" />
+        <xs:element name="description" cardinality="2" type="xs:string" />
+        <xs:element name="valueType" cardinality="2"
+            type="appfn:AppFunctionDataTypeMetadataDocument" />
+    </xs:documentType>
+
+    <!-- AppFunction 静态元数据。基础字段必须与系统内置 schema 保持一致。 -->
+    <xs:documentType name="AppFunctionStaticMetadata">
+        <xs:element name="functionId" cardinality="2" indexingType="1"
+            tokenizerType="2" type="xs:string" />
+        <xs:element name="packageName" cardinality="2" indexingType="1"
+            tokenizerType="2" type="xs:string" />
+        <xs:element name="schemaName" cardinality="2" indexingType="1"
+            tokenizerType="2" type="xs:string" />
+        <xs:element name="schemaVersion" cardinality="2" indexingType="1"
+            type="xs:long" />
+        <xs:element name="schemaCategory" cardinality="2" indexingType="1"
+            tokenizerType="2" type="xs:string" />
+        <xs:element name="enabledByDefault" cardinality="2" type="xs:boolean" />
+        <xs:element name="restrictCallersWithExecuteAppFunctions" cardinality="2"
+            type="xs:boolean" />
+        <xs:element name="displayNameStringRes" cardinality="2" type="xs:long" />
+        <xs:element name="mobileApplicationQualifiedId" cardinality="2"
+            joinableValueType="1" type="xs:string" />
+
+        <xs:element name="description" cardinality="2" type="xs:string" />
+        <xs:element name="parameters" cardinality="1"
+            type="appfn:AppFunctionParameterMetadataDocument" />
+        <xs:element name="response" cardinality="2"
+            type="appfn:AppFunctionResponseMetadataDocument" />
+    </xs:documentType>
+
+</xs:schema>

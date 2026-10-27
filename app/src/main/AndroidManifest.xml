@@ -49,6 +49,23 @@
             android:name=".FloatingService"
             android:enabled="true"
             android:exported="true" />
+
+        <!-- 提供给系统 AppFunctions（AI 助手/Agent）调用的函数入口 -->
+        <service
+            android:name=".appfunctions.KeyAssistAppFunctionService"
+            android:enabled="true"
+            android:exported="true"
+            android:permission="android.permission.BIND_APP_FUNCTION_SERVICE">
+            <property
+                android:name="android.app.appfunctions.schema"
+                android:value="app_functions_schema.xsd" />
+            <property
+                android:name="android.app.appfunctions.v2"
+                android:value="app_functions.xml" />
+            <intent-filter>
+                <action android:name="android.app.appfunctions.AppFunctionService" />
+            </intent-filter>
+        </service>
     </application>
 
 </manifest>
