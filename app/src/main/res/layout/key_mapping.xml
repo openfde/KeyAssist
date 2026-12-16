@@ -1,322 +1,362 @@
 <?xml version="1.0" encoding="utf-8"?>
-<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:background="@drawable/bg_modify_main"
     android:orientation="vertical"
+    android:paddingTop="12dp"
+    android:paddingBottom="12dp"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="wrap_content">
 
     <LinearLayout
         android:id="@+id/key_mapping_apply_linear"
-        android:layout_marginTop="10dp"
         android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingLeft="14dp"
+        android:paddingRight="14dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
         <Button
-            android:layout_weight="1.5"
-            android:layout_marginLeft="20dp"
             android:id="@+id/key_mapping_apply_and_cancel"
-            android:gravity="center_vertical|center_horizontal"
+            android:gravity="center"
             android:layout_gravity="center_vertical"
             android:background="@drawable/key_mapping_apply"
             android:textColor="#FFFFFF"
             android:text="@string/apply"
             android:textSize="12sp"
-            android:layout_width="0dp"
-            android:layout_height="30dp"/>
+            android:singleLine="true"
+            android:maxLines="1"
+            android:minWidth="52dp"
+            android:minHeight="0dp"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"/>
 
         <LinearLayout
-            android:layout_weight="7"
+            android:layout_weight="1"
             android:orientation="vertical"
-            android:layout_marginLeft="10dp"
-            android:layout_marginRight="10dp"
+            android:layout_marginLeft="8dp"
+            android:layout_marginRight="8dp"
             android:layout_gravity="center_vertical"
             android:background="@drawable/key_mapping_spinner"
             android:layout_width="0dp"
-            android:layout_height="35dp">
+            android:layout_height="34dp">
             <LinearLayout
                 android:gravity="center_vertical"
                 android:id="@+id/key_mapping_plan_linear"
                 android:orientation="horizontal"
                 android:layout_width="match_parent"
-                android:layout_height="35dp">
+                android:layout_height="match_parent">
                 <TextView
                     android:layout_weight="1"
                     android:layout_gravity="center_vertical"
                     android:layout_marginLeft="10dp"
                     android:id="@+id/key_mapping_plan_text"
                     android:textColor="#FFFFFF"
-                    android:textSize="14sp"
+                    android:textSize="13sp"
                     android:gravity="center_vertical"
                     android:singleLine="true"
                     android:ellipsize="end"
                     android:text="默认"
                     android:layout_width="0dp"
-                    android:layout_height="35dp"/>
+                    android:layout_height="match_parent"/>
                 <ImageView
-                    android:layout_marginRight="10dp"
+                    android:layout_marginRight="8dp"
                     android:layout_gravity="center_vertical"
                     android:id="@+id/key_mapping_spinner_down"
                     android:src="@drawable/key_mapping_spinner_down"
-                    android:layout_marginLeft="10dp"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"/>
+                    android:layout_marginLeft="6dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"/>
             </LinearLayout>
 
         </LinearLayout>
 
         <Button
-            android:layout_weight="1.5"
             android:id="@+id/key_mapping_exit"
-            android:gravity="center_vertical|center_horizontal"
+            android:gravity="center"
             android:layout_gravity="center_vertical"
             android:background="@drawable/key_mapping_apply"
-            android:layout_marginRight="20dp"
             android:textColor="#FFFFFF"
             android:text="@string/exit"
             android:textSize="12sp"
-            android:layout_width="0dp"
-            android:layout_height="30dp"/>
+            android:singleLine="true"
+            android:maxLines="1"
+            android:minWidth="52dp"
+            android:minHeight="0dp"
+            android:paddingLeft="10dp"
+            android:paddingRight="10dp"
+            android:paddingTop="0dp"
+            android:paddingBottom="0dp"
+            android:layout_width="wrap_content"
+            android:layout_height="32dp"/>
 
     </LinearLayout>
 
     <LinearLayout
         android:id="@+id/key_mapping_tip"
-        android:layout_below="@+id/key_mapping_apply_linear"
+        android:layout_marginTop="10dp"
+        android:paddingLeft="16dp"
+        android:paddingRight="16dp"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
         <TextView
-            android:textSize="14sp"
+            android:textSize="13sp"
             android:textColor="#FFFFFF"
-            android:layout_marginHorizontal="20dp"
             android:text="@string/hint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"/>
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/key_mapping_control_1"
-        android:layout_below="@+id/key_mapping_tip"
-        android:layout_marginTop="20dp"
-        android:orientation="horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-        <LinearLayout
-            android:orientation="vertical"
-            android:layout_weight="1"
-            android:layout_width="0dp"
-            android:layout_height="match_parent">
-            <ImageView
-                android:id="@+id/key_mapping_tap_click"
-                android:layout_gravity="center"
-                android:background="@drawable/key_mapping_key_background"
-                android:src="@drawable/key_mapping_tap_click"
-                android:layout_width="30dp"
-                android:layout_height="30dp"/>
-            <TextView
-                android:layout_marginTop="5dp"
-                android:gravity="center_horizontal"
-                android:textColor="#FFFFFF"
-                android:layout_gravity="center"
-                android:textSize="@dimen/control_button_text_size"
-                android:text="@string/tap_click"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                tools:ignore="SmallSp" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:orientation="vertical"
-            android:layout_weight="1"
-            android:layout_width="0dp"
-            android:layout_height="match_parent">
-            <ImageView
-                android:id="@+id/key_mapping_direct_click"
-                android:layout_gravity="center"
-                android:background="@drawable/key_mapping_key_background"
-                android:src="@drawable/key_mapping_cross_key"
-                android:layout_width="30dp"
-                android:layout_height="30dp"/>
-            <TextView
-                android:layout_marginTop="5dp"
-                android:gravity="center_horizontal"
-                android:textColor="#FFFFFF"
-                android:layout_gravity="center"
-                android:textSize="@dimen/control_button_text_size"
-                android:text="@string/direct_key"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-        </LinearLayout>
-
-        <LinearLayout
-            android:orientation="vertical"
-            android:layout_weight="1"
-            android:layout_width="0dp"
-            android:layout_height="match_parent">
-            <ImageView
-                android:id="@+id/key_mapping_double_click"
-                android:layout_gravity="center"
-                android:background="@drawable/key_mapping_key_background"
-                android:src="@drawable/key_mapping_double_click"
-                android:layout_width="30dp"
-                android:layout_height="30dp"/>
-            <TextView
-                android:layout_marginTop="5dp"
-                android:gravity="center_horizontal"
-                android:textColor="#FFFFFF"
-                android:layout_gravity="center"
-                android:textSize="@dimen/control_button_text_size"
-                android:text="@string/double_click"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-        </LinearLayout>
-
-
-
-
-    </LinearLayout>
-
-
-    <LinearLayout
-        android:layout_marginTop="30dp"
-        android:id="@+id/key_mapping_control_2"
-        android:layout_below="@+id/key_mapping_control_1"
-        android:orientation="horizontal"
+    <ScrollView
+        android:id="@+id/key_mapping_controls_scroll"
+        android:layout_marginTop="14dp"
+        android:overScrollMode="never"
+        android:scrollbars="none"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
 
         <LinearLayout
             android:orientation="vertical"
-            android:layout_weight="1"
-            android:layout_width="0dp"
-            android:layout_height="match_parent">
-            <ImageView
-                android:id="@+id/key_mapping_scale"
-                android:layout_gravity="center"
-                android:background="@drawable/key_mapping_key_background"
-                android:src="@drawable/scale"
-                android:layout_width="30dp"
-                android:layout_height="30dp"/>
-            <TextView
-                android:layout_marginTop="5dp"
-                android:gravity="center_horizontal"
-                android:textColor="#FFFFFF"
-                android:layout_gravity="center"
-                android:textSize="@dimen/control_button_text_size"
-                android:text="@string/zoom_in"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-        </LinearLayout>
-
-        <LinearLayout
-            android:orientation="vertical"
-            android:layout_weight="1"
-            android:layout_width="0dp"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content">
-            <ImageView
-                android:id="@+id/key_mapping_amplify"
-                android:layout_gravity="center"
-                android:background="@drawable/key_mapping_key_background"
-                android:src="@drawable/key_mapping_amplify"
-                android:layout_width="30dp"
-                android:layout_height="30dp"/>
-            <TextView
-                android:layout_marginTop="5dp"
-                android:gravity="center_horizontal"
-                android:textColor="#FFFFFF"
-                android:layout_gravity="center"
-                android:textSize="@dimen/control_button_text_size"
-                android:text="@string/zoom_out"
+
+            <LinearLayout
+                android:id="@+id/key_mapping_control_1"
+                android:orientation="horizontal"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-        </LinearLayout>
+                android:layout_height="wrap_content">
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content">
+                    <ImageView
+                        android:id="@+id/key_mapping_tap_click"
+                        android:layout_gravity="center"
+                        android:background="@drawable/key_mapping_key_background"
+                        android:src="@drawable/key_mapping_tap_click"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"/>
+                    <TextView
+                        android:layout_marginTop="5dp"
+                        android:gravity="center_horizontal"
+                        android:textColor="#FFFFFF"
+                        android:layout_gravity="center"
+                        android:textSize="@dimen/control_button_text_size"
+                        android:text="@string/tap_click"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        tools:ignore="SmallSp" />
+                </LinearLayout>
 
-        <LinearLayout
-            android:orientation="vertical"
-            android:layout_weight="1"
-            android:layout_width="0dp"
-            android:layout_height="match_parent">
-            <ImageView
-                android:id="@+id/key_mapping_open_cursor"
-                android:layout_gravity="center"
-                android:background="@drawable/key_mapping_key_background"
-                android:src="@drawable/key_mapping_left_mouse"
-                android:layout_width="30dp"
-                android:layout_height="30dp"/>
-            <TextView
-                android:layout_marginTop="5dp"
-                android:gravity="center_horizontal"
-                android:textColor="#FFFFFF"
-                android:layout_gravity="center"
-                android:textSize="@dimen/control_button_text_size"
-                android:text="@string/enable_mouse"
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content">
+                    <ImageView
+                        android:id="@+id/key_mapping_direct_click"
+                        android:layout_gravity="center"
+                        android:background="@drawable/key_mapping_key_background"
+                        android:src="@drawable/key_mapping_cross_key"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"/>
+                    <TextView
+                        android:layout_marginTop="5dp"
+                        android:gravity="center_horizontal"
+                        android:textColor="#FFFFFF"
+                        android:layout_gravity="center"
+                        android:textSize="@dimen/control_button_text_size"
+                        android:text="@string/direct_key"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content">
+                    <ImageView
+                        android:id="@+id/key_mapping_double_click"
+                        android:layout_gravity="center"
+                        android:background="@drawable/key_mapping_key_background"
+                        android:src="@drawable/key_mapping_double_click"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"/>
+                    <TextView
+                        android:layout_marginTop="5dp"
+                        android:gravity="center_horizontal"
+                        android:textColor="#FFFFFF"
+                        android:layout_gravity="center"
+                        android:textSize="@dimen/control_button_text_size"
+                        android:text="@string/double_click"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_marginTop="18dp"
+                android:id="@+id/key_mapping_control_2"
+                android:orientation="horizontal"
                 android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content">
+                    <ImageView
+                        android:id="@+id/key_mapping_scale"
+                        android:layout_gravity="center"
+                        android:background="@drawable/key_mapping_key_background"
+                        android:src="@drawable/scale"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"/>
+                    <TextView
+                        android:layout_marginTop="5dp"
+                        android:gravity="center_horizontal"
+                        android:textColor="#FFFFFF"
+                        android:layout_gravity="center"
+                        android:textSize="@dimen/control_button_text_size"
+                        android:text="@string/zoom_in"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content">
+                    <ImageView
+                        android:id="@+id/key_mapping_amplify"
+                        android:layout_gravity="center"
+                        android:background="@drawable/key_mapping_key_background"
+                        android:src="@drawable/key_mapping_amplify"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"/>
+                    <TextView
+                        android:layout_marginTop="5dp"
+                        android:gravity="center_horizontal"
+                        android:textColor="#FFFFFF"
+                        android:layout_gravity="center"
+                        android:textSize="@dimen/control_button_text_size"
+                        android:text="@string/zoom_out"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content">
+                    <ImageView
+                        android:id="@+id/key_mapping_open_cursor"
+                        android:layout_gravity="center"
+                        android:background="@drawable/key_mapping_key_background"
+                        android:src="@drawable/key_mapping_left_mouse"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"/>
+                    <TextView
+                        android:layout_marginTop="5dp"
+                        android:gravity="center_horizontal"
+                        android:textColor="#FFFFFF"
+                        android:layout_gravity="center"
+                        android:textSize="@dimen/control_button_text_size"
+                        android:text="@string/enable_mouse"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_marginTop="18dp"
+                android:orientation="horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content">
+
+                <LinearLayout
+                    android:orientation="vertical"
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content">
+                    <ImageView
+                        android:id="@+id/key_mapping_close_dialog"
+                        android:layout_gravity="center"
+                        android:background="@drawable/key_mapping_key_background"
+                        android:contentDescription="@string/dialog"
+                        android:src="@drawable/dialog"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"/>
+                    <TextView
+                        android:layout_marginTop="5dp"
+                        android:gravity="center_horizontal"
+                        android:textColor="#FFFFFF"
+                        android:layout_gravity="center"
+                        android:textSize="@dimen/control_button_text_size"
+                        android:text="@string/dialog"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"/>
+                </LinearLayout>
+
+                <Space
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"/>
+
+                <Space
+                    android:layout_weight="1"
+                    android:layout_width="0dp"
+                    android:layout_height="0dp"/>
+            </LinearLayout>
         </LinearLayout>
-
-
-    </LinearLayout>
+    </ScrollView>
 
     <LinearLayout
-        android:layout_marginTop="30dp"
-        android:layout_below="@+id/key_mapping_control_2"
-        android:orientation="horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content">
-
-        <LinearLayout
-            android:orientation="vertical"
-            android:layout_weight="1"
-            android:layout_width="0dp"
-            android:layout_height="match_parent">
-            <ImageView
-                android:id="@+id/key_mapping_close_dialog"
-                android:layout_gravity="center"
-                android:background="@drawable/key_mapping_key_background"
-                android:contentDescription="TODO"
-                android:src="@drawable/dialog"
-                android:layout_width="30dp"
-                android:layout_height="30dp"/>
-            <TextView
-                android:layout_marginTop="5dp"
-                android:gravity="center_horizontal"
-                android:textColor="#FFFFFF"
-                android:layout_gravity="center"
-                android:textSize="@dimen/control_button_text_size"
-                android:text="@string/dialog"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"/>
-        </LinearLayout>
-
-
-
-    </LinearLayout>
-
-
-
-    <LinearLayout
-        android:layout_alignParentBottom="true"
-        android:padding="10dp"
-        android:layout_margin="10dp"
+        android:layout_marginTop="18dp"
+        android:paddingLeft="18dp"
+        android:paddingRight="18dp"
         android:orientation="horizontal"
         android:layout_width="match_parent"
         android:layout_height="wrap_content">
         <Button
             android:id="@+id/key_mapping_edit_cancel"
             android:background="@drawable/key_mapping_cancel"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:gravity="center"
+            android:singleLine="true"
+            android:minHeight="0dp"
+            android:padding="0dp"
             android:layout_weight="1"
             android:text="@string/edit"
             android:layout_width="0dp"
-            android:layout_height="30dp"/>
+            android:layout_height="34dp"/>
         <Button
             android:id="@+id/key_mapping_hide_save"
-            android:layout_marginLeft="20dp"
+            android:layout_marginLeft="18dp"
             android:background="@drawable/key_mapping_cancel"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:gravity="center"
+            android:singleLine="true"
+            android:minHeight="0dp"
+            android:padding="0dp"
             android:layout_weight="1"
             android:text="@string/hide"
             android:layout_width="0dp"
-            android:layout_height="30dp"/>
+            android:layout_height="34dp"/>
     </LinearLayout>
 
-</RelativeLayout>
+</LinearLayout>

@@ -253,9 +253,10 @@ public class ApplyDialog {
             cursorEntities = LitePal.where("planId = ?", plan.getId().toString()).find(CursorEntity.class);
         }
         if(cursorEntities != null && !cursorEntities.isEmpty()){
-            return cursorEntities.get(0).getCursorSwitch();
+            Boolean cursorSwitch = cursorEntities.get(0).getCursorSwitch();
+            return cursorSwitch != null ? cursorSwitch : true;
         }
-        return false;
+        return true;
     }
 
     public Boolean applyDialog(){

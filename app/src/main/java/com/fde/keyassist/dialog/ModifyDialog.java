@@ -53,7 +53,7 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
 
     private Integer eventType = Constant.TAP_CLICK_EVENT;
 
-    private Boolean cursorSwitch = false;
+    private Boolean cursorSwitch = true;
     private Boolean dialogSwitch = false;
 
     private TextView curText;
@@ -832,7 +832,9 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
         }
         if(cursorEntity!= null && !cursorEntity.isEmpty()){
             CursorEntity cursor = cursorEntity.get(0);
-            cursorSwitch = cursor.getCursorSwitch();
+            if (cursor.getCursorSwitch() != null) {
+                cursorSwitch = cursor.getCursorSwitch();
+            }
         }
     }
 

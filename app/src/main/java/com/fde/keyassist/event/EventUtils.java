@@ -49,7 +49,9 @@ public class EventUtils {
         MotionEvent event = MotionEvent.obtain(downTime, when, action, x, y, pressure, DEFAULT_SIZE,
                 DEFAULT_META_STATE, DEFAULT_PRECISION_X, DEFAULT_PRECISION_Y,
                 4, DEFAULT_EDGE_FLAGS);
-        event.setSource(0xd002);
+        // 保留调用方传入的 inputSource，使 EventHub 按 source 分配独立 MT slot：
+        // 方向键 (0xd002) -> slot 2，单击/连击 (SOURCE_TOUCHSCREEN) -> slot 1，避免互相打断。
+        event.setSource(inputSource);
         if (displayId == INVALID_DISPLAY && (inputSource & InputDevice.SOURCE_CLASS_POINTER) != 0) {
             displayId = DEFAULT_DISPLAY;
         }
@@ -248,7 +250,6 @@ public class EventUtils {
         private int mDuration;
         private Pointer center,current;
 
-        private boolean isMoving;
         private static final int DIRECTION_DOWN = 0x1;           // S
         private static final int DIRECTION_UP = 0x2;             // W
         private static final int DIRECTION_RIGHT = 0x4;          // D
@@ -259,15 +260,14 @@ public class EventUtils {
         private static final int DIRECTION_UP_RIGHT = DIRECTION_RIGHT | DIRECTION_UP;       //WD
         private static final int DIRECTION_DOWN_RIGHT = DIRECTION_DOWN | DIRECTION_RIGHT;     //SD
 
-        private volatile boolean batchDroped;
-
         public static DirectionController getInstance(){
             return SingletonHolder.INSTANCE;
         }
 
         public synchronized void process(KeyEvent event,int x, int y,Integer eventType) {
 //            leftPressed = rightPressed = upPressed = downPressed = false;
-            setCenter(new Pointer(x,y));
+            final Pointer curCenter = new Pointer(x, y);
+            setCenter(curCenter);
             int action = event.getAction();
             int directBit = -1;
 
@@ -280,28 +280,26 @@ public class EventUtils {
             }else if(eventType == Constant.DIRECTION_KEY_RIGHT){
                 directBit = 2;
             }
-            int direct = updateDirection(action, directBit);
+            final int prevDirection = mDirection;
+            final int direct = updateDirection(action, directBit);
+            if (direct == prevDirection) {
+                // 方向状态无变化（包括重复抬起、长按自动 repeat），无需重复注入
+                return;
+            }
+            // 在同步方法内立即更新 mDirection，避免后台线程延迟写回导致快速组合按键读到旧状态
+            this.mDirection = direct;
+            final long downTime = event.getDownTime();
+            final long eventTime = event.getEventTime();
             if(direct == 0) {
-                // 没有方向键处于按下状态时，忽略重复的抬起事件，避免重复注入 ACTION_UP
-                if (mDirection == 0) {
-                    return;
-                }
-                batchDroped = true;
                 executor.execute(()->
                         EventUtils.injectMotionEvent(swipeSource, MotionEvent.ACTION_UP,
-                                event.getDownTime(), event.getEventTime(),
-                                center.x, center.y, 1.0f,
+                                downTime, eventTime,
+                                curCenter.x, curCenter.y, 1.0f,
                                 0)
                 );
-//                EventUtils.injectMotionEvent(swipeSource, MotionEvent.ACTION_UP,
-//                        event.getDownTime(), event.getDownTime(),
-//                        center.x, center.y, 1.0f,
-//                        0);
-                isMoving = false;
-                this.mDirection = direct;
             } else {
-                Pointer pointer = computeOffset(direct);
-                executor.execute(()->processInnerOnce(direct, pointer, event.getDownTime(), event.getEventTime(),false));
+                final Pointer pointer = computeOffset(direct);
+                executor.execute(()->processInnerOnce(prevDirection, curCenter, pointer, downTime, eventTime));
             }
         }
 
@@ -348,34 +346,22 @@ public class EventUtils {
             return new Pointer(horizental, vertical);
         }
 
-        private void processInnerOnce(int direct, Pointer pointer, long down, long eventTime, boolean once) {
-            String format = String.format(" direct:%x, pointer:%s", direct, pointer);
-            long now = SystemClock.uptimeMillis();
-            if(mDirection == 0 &&  direct != 0){
-                batchDroped = false;
+        private void processInnerOnce(int prevDirection, Pointer curCenter, Pointer pointer, long down, long eventTime) {
+            if (prevDirection == 0) {
                 EventUtils.injectMotionEvent(swipeSource, MotionEvent.ACTION_DOWN, down, eventTime,
-                        center.x, center.y, 1.0f,
+                        curCenter.x, curCenter.y, 1.0f,
                         0);
-                isMoving = false;
-                moveOnce(pointer.x, pointer.y, down, now);
-            } else if ( !isMoving  || mDirection != direct || once ){
-                moveOnce(pointer.x, pointer.y, down, eventTime);
+                moveOnce(curCenter, pointer.x, pointer.y, down, SystemClock.uptimeMillis());
+            } else {
+                moveOnce(curCenter, pointer.x, pointer.y, down, eventTime);
             }
-            this.mDirection = direct;
-            long duration = SystemClock.uptimeMillis() - now;
-
         }
 
-        private void moveOnce(float horizental, float vertical, long down, long eventTime) {
+        private void moveOnce(Pointer curCenter, float horizental, float vertical, long down, long eventTime) {
             Log.d(TAG, "moveOnce():  horizental :" + horizental + ", vertical :" + vertical + "");
-            if(batchDroped) {
-                return;
-            }
-            long now = SystemClock.uptimeMillis();
             EventUtils.injectMotionEvent(swipeSource, MotionEvent.ACTION_MOVE, down, eventTime,
-                    center.x + horizental, center.y + vertical, 1.0f,
+                    curCenter.x + horizental, curCenter.y + vertical, 1.0f,
                     0);
-            isMoving = true;
         }
 
         private static class SingletonHolder {

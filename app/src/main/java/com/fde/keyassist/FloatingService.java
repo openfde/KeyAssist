@@ -40,6 +40,7 @@ import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewRootImpl;
 import android.view.Window;
@@ -169,8 +170,6 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
 
     private ImageView key_mapping_open_cursor;
 
-    private Boolean cursorMake = true;
-
     private Boolean dialogMake = true;
 
     private ImageView dropdown_menu_import;
@@ -186,6 +185,19 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
     private ImageView key_mapping_close_dialog;
 
     private Boolean hide = false;
+
+    // 鼠标悬停离开后延迟吸附，避免左键按下瞬间系统先派发 ACTION_HOVER_EXIT 把悬浮球从光标下抽走
+    private static final long HOVER_ADSORB_DELAY_MS = 150L;
+    private final Handler hoverAdsorbHandler = new Handler(Looper.getMainLooper());
+    private boolean isFloatTouching = false;
+    private final Runnable hoverAdsorbRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (!isFloatTouching && floatView != null && floatView.isAttachedToWindow()) {
+                Adsorption(floatParams);
+            }
+        }
+    };
 
 
 
@@ -213,7 +225,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         }
         applyDialog = new ApplyDialog(Constant.planName, this);
         int heigh = getScreenHeight(this);
-        floatParams.y = heigh-100;
+        floatParams.y = heigh - DensityUtil.dip2px(this, 100);
         floatWindow.updateViewLayout(floatView,floatParams);
 //        openTaskBar();
     }
@@ -303,11 +315,8 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
             doubleClickMappingEntities = applyDialog.applyDoubleClick();
             scaleMappingEntities = applyDialog.applyScaleClick();
             amplifyMappingEntities = applyDialog.applyAmplifyClick();
-            if (applyDialog.applyCursor()) {
-                openCursor();
-            } else {
-                closeCursor();
-            }
+            // 已应用状态下始终启用 inject_as_touch（走 EventHub 分 slot），鼠标开关仅控制 click_as_touch
+            applyFdeProps(Boolean.TRUE.equals(applyDialog.applyCursor()));
             if (applyDialog.applyDialog()) {
                 openTaskBar();
             } else {
@@ -329,7 +338,8 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         }
         floatView = LayoutInflater.from(this).inflate(R.layout.background_window,null,false);
         floatParams = createFloatLayoutParams();
-        floatWindow = createFloatWindow(50, 50, floatView, floatParams);
+        int floatSize = DensityUtil.dip2px(this, 50);
+        floatWindow = createFloatWindow(floatSize, floatSize, floatView, floatParams);
 
         dragView(floatView,floatWindow,floatParams,"showKeyMapping");
         hoverShowView(floatView);
@@ -339,24 +349,27 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
     }
 
     public void hoverShowView(View view){
-        int width = getScreenWidth(this);
         // 设置 hover 事件监听
         view.setOnHoverListener(new View.OnHoverListener() {
             @Override
             public boolean onHover(View v, MotionEvent event) {
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_HOVER_ENTER:
-                        break;
-                    case MotionEvent.ACTION_HOVER_MOVE:
-                        if(floatParams.x + 50 >= width ){
-//                            floatParams.x = width;
-//                            floatWindow.updateViewLayout(floatView,floatParams);
-                            floatParams.x = (int)(width - floatView.getWidth()) ; // 设置透明度为 0，完全透明
+                    case MotionEvent.ACTION_HOVER_MOVE: {
+                        hoverAdsorbHandler.removeCallbacks(hoverAdsorbRunnable);
+                        int width = getScreenWidth(FloatingService.this);
+                        int viewWidth = floatView.getWidth() > 0 ? floatView.getWidth() : DensityUtil.dip2px(FloatingService.this, 50);
+                        if (floatParams.x > width - viewWidth) {
+                            floatParams.x = width - viewWidth;
                             floatWindow.updateViewLayout(floatView, floatParams);
                         }
                         break;
+                    }
                     case MotionEvent.ACTION_HOVER_EXIT:
-                        Adsorption(floatParams);
+                        if (!isFloatTouching && event.getButtonState() == 0) {
+                            hoverAdsorbHandler.removeCallbacks(hoverAdsorbRunnable);
+                            hoverAdsorbHandler.postDelayed(hoverAdsorbRunnable, HOVER_ADSORB_DELAY_MS);
+                        }
                         break;
                 }
                 return true;
@@ -494,10 +507,38 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         if(isMainWindow){
             return;
         }
-        mainView = LayoutInflater.from(this).inflate(R.layout.key_mapping,null,false);
+        DraggableWindowLayout container = new DraggableWindowLayout(this);
+        View contentView = LayoutInflater.from(this).inflate(R.layout.key_mapping, container, false);
+        container.addView(contentView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        mainView = container;
         mainParams = createLayoutParams();
-        mainWindow = createWindow(350, 450, mainView, mainParams);
-//        dragView(mainView,mainWindow,mainParams,"");
+        int screenWidth = getScreenWidth(this);
+        int screenHeight = getScreenHeight(this);
+        int maxPanelWidth = Math.max(DensityUtil.dip2px(this, 260), screenWidth - DensityUtil.dip2px(this, 24));
+        int panelWidth = Math.min(DensityUtil.dip2px(this, 360), maxPanelWidth);
+        int maxPanelHeight = Math.max(DensityUtil.dip2px(this, 260), screenHeight - DensityUtil.dip2px(this, 48));
+        // 按当前 DPI 测量面板自然高度；高 DPI / 低分辨率下超出屏幕可用高度时启用中间 ScrollView 滚动，避免控件重叠或裁切
+        mainView.measure(
+                View.MeasureSpec.makeMeasureSpec(panelWidth, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        int measuredHeight = mainView.getMeasuredHeight();
+        int panelHeight;
+        if (measuredHeight > maxPanelHeight) {
+            panelHeight = maxPanelHeight;
+            contentView.setLayoutParams(new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            View controlsScroll = mainView.findViewById(R.id.key_mapping_controls_scroll);
+            if (controlsScroll != null && controlsScroll.getLayoutParams() instanceof LinearLayout.LayoutParams) {
+                LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) controlsScroll.getLayoutParams();
+                lp.height = 0;
+                lp.weight = 1f;
+                controlsScroll.setLayoutParams(lp);
+            }
+        } else {
+            panelHeight = WindowManager.LayoutParams.WRAP_CONTENT;
+        }
+        mainWindow = createWindow(panelWidth, panelHeight, mainView, mainParams);
         dragWindowView(mainView,mainWindow,mainParams,"");
 //        Button key_mapping_click = mainView.findViewById(R.id.key_mapping_tap_click);
 //        key_mapping_hide_save = mainView.findViewById(R.id.key_mapping_hide_save);
@@ -565,7 +606,6 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                 | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | WindowManager.LayoutParams.FLAG_SCALED
                 | WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR
                 | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
 
@@ -611,8 +651,8 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         windowManager.getDefaultDisplay().getRealMetrics(displayMetrics);
         params.width = width;
         params.height = height;
-        params.x = displayMetrics.widthPixels;
-        params.y = displayMetrics.heightPixels;
+        params.x = Math.max(0, displayMetrics.widthPixels - width);
+        params.y = Math.max(0, displayMetrics.heightPixels - height);
         Log.d(TAG, "createFloatWindow: widthPixels = " + displayMetrics.widthPixels);
         Log.d(TAG, "createFloatWindow: heightPixels = " + displayMetrics.heightPixels);
         params.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
@@ -629,8 +669,10 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         windowManager.getDefaultDisplay().getRealMetrics(displayMetrics);
         params.width = width;
         params.height = height;
-        params.x = displayMetrics.widthPixels;
-        params.y = displayMetrics.heightPixels;
+        int margin = DensityUtil.dip2px(this, 20);
+        int resolvedHeight = height > 0 ? height : view.getMeasuredHeight();
+        params.x = Math.max(0, displayMetrics.widthPixels - width - margin);
+        params.y = Math.max(0, (displayMetrics.heightPixels - resolvedHeight) / 2);
         Log.d(TAG, "createWindow: widthPixels = " + displayMetrics.widthPixels);
         Log.d(TAG, "createWindow: heightPixels = " + displayMetrics.heightPixels);
         params.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
@@ -641,8 +683,11 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
 
     public void dragView(View view,WindowManager windowManager,WindowManager.LayoutParams params,String methodName){
         view.setClickable(true);
+        final int touchSlop = ViewConfiguration.get(this).getScaledTouchSlop();
         // 拖拽事件
         view.setOnTouchListener(new View.OnTouchListener() {
+            private int downX;
+            private int downY;
             private int x;
             private int y;
             //是否在移动
@@ -652,17 +697,25 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
             public boolean onTouch(View v, MotionEvent event) {
                 switch (event.getAction()) {
                     case MotionEvent.ACTION_DOWN:
-                        x = (int) event.getRawX();
-                        y = (int) event.getRawY();
+                        isFloatTouching = true;
+                        hoverAdsorbHandler.removeCallbacks(hoverAdsorbRunnable);
+                        downX = x = (int) event.getRawX();
+                        downY = y = (int) event.getRawY();
                         isMoving = false;
                         return true;
                     case MotionEvent.ACTION_MOVE:
                         int nowX = (int) event.getRawX();
                         int nowY = (int) event.getRawY();
+                        if (!isMoving) {
+                            if (Math.abs(nowX - downX) > touchSlop || Math.abs(nowY - downY) > touchSlop) {
+                                isMoving = true;
+                            } else {
+                                return true;
+                            }
+                        }
                         int moveX = nowX - x;
                         int moveY = nowY - y;
                         if (Math.abs(moveX) > 0 || Math.abs(moveY) > 0) {
-                            isMoving = true;
                             params.x += moveX;
                             params.y += moveY;
                             windowManager.updateViewLayout(view, params);
@@ -672,14 +725,18 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                         }
                         break;
                     case MotionEvent.ACTION_UP:
+                        isFloatTouching = false;
                         if (!isMoving) {
                             showKeyMapping();
                             return true;
                         }else{
                             //更新View的位置
                             Adsorption(params);
-                            windowManager.updateViewLayout(view, params);
                         }
+                        break;
+                    case MotionEvent.ACTION_CANCEL:
+                        isFloatTouching = false;
+                        Adsorption(params);
                         break;
                 }
                 return false;
@@ -689,6 +746,10 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
     }
 
     public void dragWindowView(View view,WindowManager windowManager,WindowManager.LayoutParams params,String methodName){
+        if (view instanceof DraggableWindowLayout) {
+            ((DraggableWindowLayout) view).bindWindow(windowManager, params);
+            return;
+        }
         view.setClickable(true);
         // 拖拽事件
         view.setOnTouchListener(new View.OnTouchListener() {
@@ -732,6 +793,124 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
             }
         });
 
+    }
+
+    // 包裹配置面板根视图，在父容器层拦截超过 touchSlop 的拖动，使整个窗口任意位置都可按住拖动且不影响子控件点击
+    private static class DraggableWindowLayout extends FrameLayout {
+        private final int touchSlop;
+        private WindowManager windowManager;
+        private WindowManager.LayoutParams windowParams;
+        private int downX;
+        private int downY;
+        private int lastX;
+        private int lastY;
+        private int maxX;
+        private int maxY;
+        private boolean isDragging;
+
+        DraggableWindowLayout(Context context) {
+            super(context);
+            touchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        }
+
+        void bindWindow(WindowManager windowManager, WindowManager.LayoutParams params) {
+            this.windowManager = windowManager;
+            this.windowParams = params;
+        }
+
+        @Override
+        public void requestDisallowInterceptTouchEvent(boolean disallowIntercept) {
+            // 防止内部 ScrollView 等子控件禁止父容器拦截，保证窗口任意区域都能拖走
+        }
+
+        private void refreshBounds() {
+            DisplayMetrics dm = new DisplayMetrics();
+            windowManager.getDefaultDisplay().getRealMetrics(dm);
+            maxX = Math.max(0, dm.widthPixels - getWidth());
+            maxY = Math.max(0, dm.heightPixels - getHeight());
+        }
+
+        private void moveWindowBy(int dx, int dy) {
+            windowParams.x = Math.max(0, Math.min(windowParams.x + dx, maxX));
+            windowParams.y = Math.max(0, Math.min(windowParams.y + dy, maxY));
+            if (isAttachedToWindow()) {
+                windowManager.updateViewLayout(this, windowParams);
+            }
+        }
+
+        @Override
+        public boolean onInterceptTouchEvent(MotionEvent ev) {
+            if (windowManager == null || windowParams == null) {
+                return false;
+            }
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = lastX = (int) ev.getRawX();
+                    downY = lastY = (int) ev.getRawY();
+                    isDragging = false;
+                    refreshBounds();
+                    return false;
+                case MotionEvent.ACTION_MOVE: {
+                    int nowX = (int) ev.getRawX();
+                    int nowY = (int) ev.getRawY();
+                    if (!isDragging && (Math.abs(nowX - downX) > touchSlop || Math.abs(nowY - downY) > touchSlop)) {
+                        isDragging = true;
+                        closePopupWindow();
+                        moveWindowBy(nowX - lastX, nowY - lastY);
+                        lastX = nowX;
+                        lastY = nowY;
+                        return true;
+                    }
+                    return isDragging;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    isDragging = false;
+                    return false;
+            }
+            return false;
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            if (windowManager == null || windowParams == null) {
+                return super.onTouchEvent(ev);
+            }
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    downX = lastX = (int) ev.getRawX();
+                    downY = lastY = (int) ev.getRawY();
+                    isDragging = false;
+                    refreshBounds();
+                    return true;
+                case MotionEvent.ACTION_MOVE: {
+                    int nowX = (int) ev.getRawX();
+                    int nowY = (int) ev.getRawY();
+                    if (!isDragging) {
+                        if (Math.abs(nowX - downX) > touchSlop || Math.abs(nowY - downY) > touchSlop) {
+                            isDragging = true;
+                            closePopupWindow();
+                        } else {
+                            return true;
+                        }
+                    }
+                    int moveX = nowX - lastX;
+                    int moveY = nowY - lastY;
+                    if (moveX != 0 || moveY != 0) {
+                        moveWindowBy(moveX, moveY);
+                        lastX = nowX;
+                        lastY = nowY;
+                    }
+                    return true;
+                }
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    isDragging = false;
+                    return true;
+            }
+            return super.onTouchEvent(ev);
+        }
     }
 
 
@@ -875,7 +1054,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
             isApply = false;
 
             key_mapping_apply_and_cancel.setText(getString(R.string.apply));
-            closeCursor();
+            resetFdeProps();
             isMainWindow = false;
             removeViewSafely(mainWindow, mainView);
             removeViewSafely(floatWindow, floatView);
@@ -896,17 +1075,10 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
             }
 
         } else if (id == R.id.key_mapping_open_cursor) {
-//        openCursor();
-            if (!editAndCancal) {
-                if (cursorMake) {
-                    modifyDialog.setCursorSwitch(true);
-                    cursorMake = !cursorMake;
-                    setCursorBack(true);
-                } else {
-                    modifyDialog.setCursorSwitch(false);
-                    cursorMake = !cursorMake;
-                    setCursorBack(false);
-                }
+            if (!editAndCancal && modifyDialog != null) {
+                boolean nextState = !Boolean.TRUE.equals(modifyDialog.getCursorSwitch());
+                modifyDialog.setCursorSwitch(nextState);
+                setCursorBack(nextState);
             }
 
         } else if (id == R.id.key_mapping_plan_linear) {
@@ -967,12 +1139,8 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                 doubleClickMappingEntities = applyDialog.applyDoubleClick();
                 scaleMappingEntities = applyDialog.applyScaleClick();
                 amplifyMappingEntities = applyDialog.applyAmplifyClick();
-                Boolean b = applyDialog.applyCursor();
-                if (b) {
-                    openCursor();
-                } else {
-                    closeCursor();
-                }
+                // 应用映射后始终启用 inject_as_touch（走 EventHub 分 slot），鼠标开关仅控制 click_as_touch
+                applyFdeProps(Boolean.TRUE.equals(applyDialog.applyCursor()));
                 Boolean dialog = applyDialog.applyDialog();
                 if (dialog) {
                     openTaskBar();
@@ -999,7 +1167,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                     applyDialog.cancal();
                     isApply = false;
                     key_mapping_apply_and_cancel.setText(getString(R.string.apply));
-                    closeCursor();
+                    resetFdeProps();
                 }
             }
 
@@ -1181,7 +1349,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
      * 之前 openCursor() 走了 su 而 closeCursor() 没走，结果关闭功能/退出应用时
      * fde.click_as_touch / fde.inject_as_touch 一直停留在 true 状态。
      */
-    private void setFdeProps(boolean showWaylandCursor, boolean clickAsTouch, boolean injectAsTouch) {
+    private void setFdeProps(boolean showWaylandCursor, @Nullable Boolean clickAsTouch, boolean injectAsTouch) {
         try {
         fdePropsExecutor.execute(new Runnable() {
             @Override
@@ -1192,7 +1360,9 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                     DataOutputStream os = new DataOutputStream(process.getOutputStream());
                     os.writeBytes("su\n");
                     os.writeBytes("/system/bin/setprop fde.show_wayland_cursor " + showWaylandCursor + "\n");
-                    os.writeBytes("/system/bin/setprop fde.click_as_touch " + clickAsTouch + "\n");
+                    if (clickAsTouch != null) {
+                        os.writeBytes("/system/bin/setprop fde.click_as_touch " + clickAsTouch + "\n");
+                    }
                     os.writeBytes("/system/bin/setprop fde.inject_as_touch " + injectAsTouch + "\n");
                     os.writeBytes("exit\n");
                     os.flush();
@@ -1214,13 +1384,14 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         }
     }
 
-    //打开鼠标
-    public void openCursor(){
-        setFdeProps(true, true, true);
+    // 应用映射时的属性：click_as_touch 由鼠标开关控制（默认 true），inject_as_touch 随映射启用固定为 true
+    private void applyFdeProps(boolean clickAsTouch) {
+        setFdeProps(true, clickAsTouch, true);
     }
-    // 关闭鼠标
-    public void closeCursor(){
-        setFdeProps(true, false, false);
+
+    // 取消应用或退出服务时仅复位 inject_as_touch，不把 fde.click_as_touch 改为 false（保持系统默认鼠标模拟触屏）
+    private void resetFdeProps() {
+        setFdeProps(true, null, false);
     }
 
     @Override
@@ -1230,7 +1401,9 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         }
         // 退出/服务被销毁时复位开关，避免鼠标那一路一直停在"注入模式"
         // （注意：被 force-stop 或进程被杀时不会走到这里，属性会在重启后恢复默认值）
-        closeCursor();
+        hoverAdsorbHandler.removeCallbacks(hoverAdsorbRunnable);
+        isFloatTouching = false;
+        resetFdeProps();
         removeViewSafely(mainWindow, mainView);
         removeViewSafely(floatWindow, floatView);
         isMainWindow = false;
@@ -1241,7 +1414,9 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
     @Override
     public void onTaskRemoved(Intent rootIntent) {
         // 从最近任务里划掉 App 时也把开关复位
-        closeCursor();
+        hoverAdsorbHandler.removeCallbacks(hoverAdsorbRunnable);
+        isFloatTouching = false;
+        resetFdeProps();
         removeViewSafely(mainWindow, mainView);
         removeViewSafely(floatWindow, floatView);
         isMainWindow = false;
@@ -1261,7 +1436,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
 
         // 保证图标始终停留在屏幕内，避免拖出去之后找不回来
         params.y = Math.max(0, Math.min(params.y, height - iconHeight));
-        if(params.x + 800 > width){
+        if(params.x > width * 3 / 5){
             // 隐藏图标
             params.flags =params.flags
                     | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS;
