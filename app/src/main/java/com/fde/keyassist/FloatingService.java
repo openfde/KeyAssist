@@ -72,6 +72,8 @@ import com.fde.keyassist.util.Constant;
 import com.fde.keyassist.util.DensityUtil;
 import com.fde.keyassist.util.FileUtil;
 import com.fde.keyassist.util.PlanSwitcher;
+import com.fde.keyassist.util.TargetWindowTracker;
+import com.fde.keyassist.util.WindowCoordinateMapper;
 
 import org.litepal.LitePal;
 import org.w3c.dom.Document;
@@ -186,6 +188,22 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
 
     private Boolean hide = false;
 
+    // 实时跟踪目标游戏窗口位置/尺寸，驱动浮标与注入坐标自动跟随
+    private TargetWindowTracker targetWindowTracker;
+    private Rect activePlanRefBounds;
+    private Rect activeTargetBounds;
+    private boolean activeTargetVisible = true;
+    // 游戏从最小化切回前台时，延迟一小段时间再由悬浮球接管键盘焦点，确保游戏先收到 onWindowFocusChanged(true) 恢复渲染
+    private static final long REACQUIRE_KEY_FOCUS_DELAY_MS = 350L;
+    private final Runnable reacquireKeyFocusRunnable = new Runnable() {
+        @Override
+        public void run() {
+            if (isApply && activeTargetVisible && floatView != null && floatView.isAttachedToWindow()) {
+                startListenerKey();
+            }
+        }
+    };
+
     // 鼠标悬停离开后延迟吸附，避免左键按下瞬间系统先派发 ACTION_HOVER_EXIT 把悬浮球从光标下抽走
     private static final long HOVER_ADSORB_DELAY_MS = 150L;
     private final Handler hoverAdsorbHandler = new Handler(Looper.getMainLooper());
@@ -217,6 +235,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         // 导入预设按键，并恢复上次选择的方案（首次启动默认“王者荣耀”）
         FileUtil.league(this);
         Constant.planName = PlanSwitcher.getCurrentPlan(this);
+        targetWindowTracker = new TargetWindowTracker(this);
 
         showFloatView();
         if (floatView == null) {
@@ -310,6 +329,14 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
 
         // 已经应用配置时，立即换成新方案的按键映射覆盖层
         if (isApply) {
+            startTargetWindowTracking(planName);
+            if (activeTargetVisible) {
+                startListenerKey();
+            } else {
+                endListenerKey();
+            }
+            applyDialog.setWindowBounds(activePlanRefBounds, activeTargetBounds);
+            applyDialog.setOverlaysVisible(activeTargetVisible);
             keyMappingEntities = applyDialog.applyTapClick();
             directMappingEntities = applyDialog.applyDirect();
             doubleClickMappingEntities = applyDialog.applyDoubleClick();
@@ -323,6 +350,62 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                 closeTaskbar();
             }
         }
+    }
+
+    @Nullable
+    private Plan findPlanByName(@Nullable String planName) {
+        if (planName == null || planName.isEmpty()) {
+            return null;
+        }
+        List<Plan> list = LitePal.where("planName = ?", planName).find(Plan.class);
+        return (list != null && !list.isEmpty()) ? list.get(0) : null;
+    }
+
+    private void startTargetWindowTracking(String planName) {
+        hoverAdsorbHandler.removeCallbacks(reacquireKeyFocusRunnable);
+        Plan plan = findPlanByName(planName);
+        activePlanRefBounds = WindowCoordinateMapper.resolvePlanRefBounds(this, plan);
+        String preferredPackage = WindowCoordinateMapper.resolvePlanTargetPackage(plan);
+        if (targetWindowTracker == null) {
+            targetWindowTracker = new TargetWindowTracker(this);
+        }
+        targetWindowTracker.startTracking(preferredPackage, (pkg, bounds, visible) -> {
+            boolean wasVisible = activeTargetVisible;
+            if (bounds != null) {
+                activeTargetBounds = new Rect(bounds);
+            }
+            activeTargetVisible = visible;
+            if (isApply) {
+                if (applyDialog != null) {
+                    applyDialog.updateTargetWindow(activePlanRefBounds, activeTargetBounds, activeTargetVisible);
+                }
+                if (!visible) {
+                    // 目标游戏窗口最小化/隐藏时立即释放悬浮球焦点，避免挡住游戏恢复前台时收不到 onWindowFocusChanged(true)
+                    hoverAdsorbHandler.removeCallbacks(reacquireKeyFocusRunnable);
+                    endListenerKey();
+                } else if (!wasVisible) {
+                    // 游戏刚恢复前台，等待其完成 onResume + onWindowFocusChanged(true) 唤醒渲染后再接管键盘焦点
+                    hoverAdsorbHandler.removeCallbacks(reacquireKeyFocusRunnable);
+                    hoverAdsorbHandler.postDelayed(reacquireKeyFocusRunnable, REACQUIRE_KEY_FOCUS_DELAY_MS);
+                }
+            }
+        });
+        activeTargetBounds = targetWindowTracker.getCurrentBounds();
+        activeTargetVisible = targetWindowTracker.isTargetVisible();
+        Log.i(TAG, "startTargetWindowTracking: plan=" + planName
+                + ", ref=" + activePlanRefBounds
+                + ", targetPkg=" + targetWindowTracker.getTrackedPackage()
+                + ", cur=" + activeTargetBounds
+                + ", visible=" + activeTargetVisible);
+    }
+
+    private void stopTargetWindowTracking() {
+        hoverAdsorbHandler.removeCallbacks(reacquireKeyFocusRunnable);
+        if (targetWindowTracker != null) {
+            targetWindowTracker.stopTracking();
+        }
+        activeTargetBounds = null;
+        activeTargetVisible = true;
     }
 
 
@@ -421,6 +504,9 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         floatView.setOnKeyListener(new View.OnKeyListener() {
             @Override
             public boolean onKey(View view, int i, KeyEvent keyEvent) {
+                if (!activeTargetVisible && keyEvent.getAction() == KeyEvent.ACTION_DOWN) {
+                    return false;
+                }
                 int[] pos = getPosition(i, getKeyValue(keyEvent));
                 Log.d(TAG, "onKey():  eventType :" + Constant.toEventString(eventType) + ", i :" + i + ", keyEvent :" + keyEvent + "");
                 if(pos[0] != -1 && pos[1]!=-1) {
@@ -434,7 +520,9 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                             || eventType == Constant.DIRECTION_KEY_LEFT
                             || eventType == Constant.DIRECTION_KEY_DOWN
                             || eventType == Constant.DIRECTION_KEY_RIGHT) {
-                        EventUtils.diretClick(floatView,keyEvent, pos[0], pos[1], eventType);
+                        float swipeLength = WindowCoordinateMapper.computeSwipeLength(
+                                activePlanRefBounds, activeTargetBounds, 75f);
+                        EventUtils.diretClick(floatView, keyEvent, pos[0], pos[1], eventType, swipeLength);
                     }else if (eventType == Constant.DOUBLE_CLICK_EVENT){
                         if(keyEvent.getAction() == KeyEvent.ACTION_DOWN && keyEvent.getRepeatCount() == 0){
                             EventUtils.ClickController.getInstance()
@@ -914,6 +1002,10 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
     }
 
 
+    private int[] mapToActiveWindow(int rawX, int rawY) {
+        return WindowCoordinateMapper.mapPoint(rawX, rawY, activePlanRefBounds, activeTargetBounds);
+    }
+
     public int[] getPosition(int keycode,String keyValue){
         int x = -1;
         int y = -1;
@@ -927,7 +1019,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                     x = keyMapping.getX();
                     y = keyMapping.getY();
                     eventType = Constant.TAP_CLICK_EVENT;
-                    return new int[]{x,y};
+                    return mapToActiveWindow(x, y);
                 }
             }
 
@@ -942,7 +1034,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                     y = keyMapping.getY();
                     eventType = Constant.DOUBLE_CLICK_EVENT;
                     curCount = keyMapping.getCount();
-                    return new int[]{x,y};
+                    return mapToActiveWindow(x, y);
                 }
             }
 
@@ -956,22 +1048,22 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                     x = directMapping.getX();
                     y = directMapping.getY();
                     eventType = Constant.DIRECTION_KEY_UP;
-                    return new int[]{x,y};
+                    return mapToActiveWindow(x, y);
                 }else if(matches(directMapping.getDownKeyValue(), keyValue)){
                     x = directMapping.getX();
                     y = directMapping.getY();
                     eventType = Constant.DIRECTION_KEY_DOWN;
-                    return new int[]{x,y};
+                    return mapToActiveWindow(x, y);
                 }else if(matches(directMapping.getLeftKeyValue(), keyValue)){
                     x = directMapping.getX();
                     y = directMapping.getY();
                     eventType = Constant.DIRECTION_KEY_LEFT;
-                    return new int[]{x,y};
+                    return mapToActiveWindow(x, y);
                 }else if(matches(directMapping.getRightKeyValue(), keyValue)){
                     x = directMapping.getX();
                     y = directMapping.getY();
                     eventType = Constant.DIRECTION_KEY_RIGHT;
-                    return new int[]{x,y};
+                    return mapToActiveWindow(x, y);
                 }
             }
 
@@ -985,7 +1077,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                     x = keyMapping.getX();
                     y = keyMapping.getY();
                     eventType = Constant.SCALE;
-                    return new int[]{x,y};
+                    return mapToActiveWindow(x, y);
                 }
             }
         }
@@ -998,7 +1090,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                     x = keyMapping.getX();
                     y = keyMapping.getY();
                     eventType = Constant.AMPLIFY;
-                    return new int[]{x,y};
+                    return mapToActiveWindow(x, y);
                 }
             }
         }
@@ -1009,7 +1101,20 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
 
     public void startModify(String planName){
         if(!isChange){
+            stopTargetWindowTracking();
+            Plan plan = findPlanByName(planName);
+            Rect refBounds = WindowCoordinateMapper.resolvePlanRefBounds(this, plan);
+            String preferredPackage = WindowCoordinateMapper.resolvePlanTargetPackage(plan);
+            TargetWindowTracker.TargetWindowInfo winInfo = targetWindowTracker != null
+                    ? targetWindowTracker.resolveCurrentWindow(preferredPackage) : null;
+            Rect editBounds = (winInfo != null && WindowCoordinateMapper.isValidRect(winInfo.bounds))
+                    ? winInfo.bounds
+                    : new Rect(0, 0, getScreenWidth(this), getScreenHeight(this));
+            String editPackage = (winInfo != null && winInfo.packageName != null)
+                    ? winInfo.packageName : preferredPackage;
+
             modifyDialog = new ModifyDialog(getApplication(),planName);
+            modifyDialog.setWindowContext(refBounds, editBounds, editPackage);
             modifyDialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
                 @Override
                 public void onDismiss(DialogInterface dialog) {
@@ -1050,6 +1155,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                 return;
             }
             endListenerKey();
+            stopTargetWindowTracking();
             applyDialog.cancal();
             isApply = false;
 
@@ -1122,18 +1228,24 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         } else if (id == R.id.key_mapping_apply_and_cancel) {
             // 应用
             if (!isApply && editAndCancal) {
-                resizeTask();
                 // 退出和编辑不可使用
                 exitClick = false;
                 editClick = false;
                 key_mapping_edit_cancel.setBackgroundResource(R.drawable.key_mapping_cancel_no_click);
                 key_mapping_exit.setBackgroundResource(R.drawable.key_mapping_apply_no_click);
 
-                startListenerKey();
                 if (applyDialog != null) {
                     applyDialog.cancal();
                 }
+                startTargetWindowTracking(Constant.planName);
+                if (activeTargetVisible) {
+                    startListenerKey();
+                } else {
+                    endListenerKey();
+                }
                 applyDialog = new ApplyDialog(Constant.planName, this);
+                applyDialog.setWindowBounds(activePlanRefBounds, activeTargetBounds);
+                applyDialog.setOverlaysVisible(activeTargetVisible);
                 keyMappingEntities = applyDialog.applyTapClick();
                 directMappingEntities = applyDialog.applyDirect();
                 doubleClickMappingEntities = applyDialog.applyDoubleClick();
@@ -1164,6 +1276,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                     exitClick = true;
                     editClick = true;
                     endListenerKey();
+                    stopTargetWindowTracking();
                     applyDialog.cancal();
                     isApply = false;
                     key_mapping_apply_and_cancel.setText(getString(R.string.apply));
@@ -1182,7 +1295,11 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
                 key_mapping_apply_and_cancel.setTextColor(Color.parseColor("#FFFFFF"));
                 key_mapping_exit.setTextColor(Color.parseColor("#FFFFFF"));
 
-                modifyDialog.save();
+                TargetWindowTracker.TargetWindowInfo latest = targetWindowTracker != null
+                        ? targetWindowTracker.resolveCurrentWindow(modifyDialog.getTargetPackage()) : null;
+                modifyDialog.save(
+                        latest != null ? latest.bounds : null,
+                        latest != null ? latest.packageName : null);
                 key_mapping_edit_cancel.setText(getString(R.string.edit));
                 isChange = false;
                 editAndCancal = true;
@@ -1403,6 +1520,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         // （注意：被 force-stop 或进程被杀时不会走到这里，属性会在重启后恢复默认值）
         hoverAdsorbHandler.removeCallbacks(hoverAdsorbRunnable);
         isFloatTouching = false;
+        stopTargetWindowTracking();
         resetFdeProps();
         removeViewSafely(mainWindow, mainView);
         removeViewSafely(floatWindow, floatView);
@@ -1416,6 +1534,7 @@ public class FloatingService extends Service implements View.OnClickListener,Ada
         // 从最近任务里划掉 App 时也把开关复位
         hoverAdsorbHandler.removeCallbacks(hoverAdsorbRunnable);
         isFloatTouching = false;
+        stopTargetWindowTracking();
         resetFdeProps();
         removeViewSafely(mainWindow, mainView);
         removeViewSafely(floatWindow, floatView);

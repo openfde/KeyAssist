@@ -3,6 +3,7 @@ package com.fde.keyassist.util;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.content.res.AssetManager;
+import android.graphics.Rect;
 import android.os.Environment;
 import android.util.Log;
 
@@ -124,6 +125,21 @@ public class FileUtil {
             list.add(curScaleMappingEntity);
             list.add(amplifyMappingEntities);
             list.add(dialogEntities);
+            Rect refBounds = WindowCoordinateMapper.resolvePlanRefBounds(context, plan);
+            String targetPkg = WindowCoordinateMapper.resolvePlanTargetPackage(plan);
+            if (refBounds != null || (targetPkg != null && !targetPkg.isEmpty())) {
+                JsonObject meta = new JsonObject();
+                if (refBounds != null) {
+                    meta.addProperty("refLeft", refBounds.left);
+                    meta.addProperty("refTop", refBounds.top);
+                    meta.addProperty("refRight", refBounds.right);
+                    meta.addProperty("refBottom", refBounds.bottom);
+                }
+                if (targetPkg != null && !targetPkg.isEmpty()) {
+                    meta.addProperty("targetPackage", targetPkg);
+                }
+                list.add(meta);
+            }
             exportListToJson(list,new File(outputDir,planName+".json"));
         }
 
@@ -172,6 +188,21 @@ public class FileUtil {
                             }
                             if(jsonArray.size()>=7){
                                 jsonToDialog(jsonArray.get(6).getAsJsonArray(),plan.getId());
+                            }
+                            if(jsonArray.size()>=8 && jsonArray.get(7).isJsonObject()){
+                                JsonObject meta = jsonArray.get(7).getAsJsonObject();
+                                if (meta.has("refLeft") && meta.has("refTop")
+                                        && meta.has("refRight") && meta.has("refBottom")) {
+                                    plan.setRefBounds(new Rect(
+                                            meta.get("refLeft").getAsInt(),
+                                            meta.get("refTop").getAsInt(),
+                                            meta.get("refRight").getAsInt(),
+                                            meta.get("refBottom").getAsInt()));
+                                }
+                                if (meta.has("targetPackage") && !meta.get("targetPackage").isJsonNull()) {
+                                    plan.setTargetPackage(meta.get("targetPackage").getAsString());
+                                }
+                                plan.save();
                             }
 
                         }
@@ -368,6 +399,8 @@ public class FileUtil {
             JsonElement jsonElement = JsonParser.parseReader(bufferedReader);
             Plan plan = new Plan();
             plan.setPlanName("王者荣耀");
+            plan.setRefBounds(WindowCoordinateMapper.PRESET_HONOR_BOUNDS);
+            plan.setTargetPackage(WindowCoordinateMapper.PRESET_HONOR_PACKAGE);
             plan.save();
             if(jsonElement.isJsonArray()){
                 JsonArray jsonArray = jsonElement.getAsJsonArray(); // 全部对象

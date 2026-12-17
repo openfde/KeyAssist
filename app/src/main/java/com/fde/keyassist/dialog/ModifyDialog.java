@@ -6,6 +6,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.os.Build;
 import android.os.SystemClock;
 import android.util.DisplayMetrics;
@@ -23,6 +24,7 @@ import android.widget.NumberPicker;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
 import com.fde.keyassist.FloatingService;
 import com.fde.keyassist.R;
@@ -35,6 +37,8 @@ import com.fde.keyassist.entity.KeyMappingEntity;
 import com.fde.keyassist.entity.Plan;
 import com.fde.keyassist.entity.ScaleMappingEntity;
 import com.fde.keyassist.util.Constant;
+import com.fde.keyassist.util.DensityUtil;
+import com.fde.keyassist.util.WindowCoordinateMapper;
 
 
 import org.litepal.LitePal;
@@ -86,6 +90,21 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
 //    private TextView modify_dialog_double_click_count;
 
     private TextView curCount;
+
+    private Rect refBounds;
+    private Rect targetBounds;
+    private String targetPackage;
+
+    public void setWindowContext(@Nullable Rect refBounds, @Nullable Rect targetBounds, @Nullable String targetPackage) {
+        this.refBounds = refBounds != null ? new Rect(refBounds) : null;
+        this.targetBounds = targetBounds != null ? new Rect(targetBounds) : null;
+        this.targetPackage = (targetPackage != null && !targetPackage.isEmpty()) ? targetPackage : null;
+    }
+
+    @Nullable
+    public String getTargetPackage() {
+        return targetPackage;
+    }
 
     public Boolean getScale() {
         return scale;
@@ -167,8 +186,9 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
         View view = LayoutInflater.from(getContext()).inflate(R.layout.modify_dialog_tap_click,null,false);
 //                curText = view.findViewById(R.id.modify_dialog_tap_click_edit);
 //                curHintText = view.findViewById(R.id.modify_dialog_tap_click_hint);
-        layoutParams.width = 70;
-        layoutParams.height = 70;
+        int itemSize = DensityUtil.dip2px(getContext(), 70);
+        layoutParams.width = itemSize;
+        layoutParams.height = itemSize;
         layoutParams.x = (int)event.getRawX() - layoutParams.width/2;
         layoutParams.y = (int)event.getRawY() - layoutParams.height/2;
         windowManager.addView(view,layoutParams);
@@ -188,8 +208,9 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
         View view = LayoutInflater.from(getContext()).inflate(R.layout.modify_dialog_amplify,null,false);
 //                curText = view.findViewById(R.id.modify_dialog_tap_click_edit);
 //                curHintText = view.findViewById(R.id.modify_dialog_tap_click_hint);
-        layoutParams.width = 70;
-        layoutParams.height = 70;
+        int itemSize = DensityUtil.dip2px(getContext(), 70);
+        layoutParams.width = itemSize;
+        layoutParams.height = itemSize;
         layoutParams.x = (int)event.getRawX() - layoutParams.width/2;
         layoutParams.y = (int)event.getRawY() - layoutParams.height/2;
         windowManager.addView(view,layoutParams);
@@ -209,8 +230,9 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
         View view = LayoutInflater.from(getContext()).inflate(R.layout.modify_dialog_scale,null,false);
 //                curText = view.findViewById(R.id.modify_dialog_tap_click_edit);
 //                curHintText = view.findViewById(R.id.modify_dialog_tap_click_hint);
-        layoutParams.width = 70;
-        layoutParams.height = 70;
+        int itemSize = DensityUtil.dip2px(getContext(), 70);
+        layoutParams.width = itemSize;
+        layoutParams.height = itemSize;
         layoutParams.x = (int)event.getRawX() - layoutParams.width/2;
         layoutParams.y = (int)event.getRawY() - layoutParams.height/2;
         windowManager.addView(view,layoutParams);
@@ -232,8 +254,8 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
         View view = LayoutInflater.from(getContext()).inflate(R.layout.modify_dialog_double_click,null,false);
 //                curText = view.findViewById(R.id.modify_dialog_tap_click_edit);
 //                curHintText = view.findViewById(R.id.modify_dialog_tap_click_hint);
-        layoutParams.width = 80;
-        layoutParams.height = 70;
+        layoutParams.width = DensityUtil.dip2px(getContext(), 80);
+        layoutParams.height = DensityUtil.dip2px(getContext(), 70);
         layoutParams.x = (int)event.getRawX() - layoutParams.width/2;
         layoutParams.y = (int)event.getRawY() - layoutParams.height/2;
         windowManager.addView(view,layoutParams);
@@ -252,8 +274,9 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
     public void createDirectClick(MotionEvent event){
         // 方向键
         View view = LayoutInflater.from(getContext()).inflate(R.layout.modify_dialog_direct_click,null,false);
-        layoutParams.width = 80;
-        layoutParams.height = 120;
+        int directSize = DensityUtil.dip2px(getContext(), 96);
+        layoutParams.width = directSize;
+        layoutParams.height = directSize;
         layoutParams.x = (int)event.getRawX() - layoutParams.width/2;
         layoutParams.y = (int)event.getRawY() - layoutParams.height/2;
         windowManager.addView(view,layoutParams);
@@ -424,6 +447,10 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
 
     // 保存
     public void save(){
+        save(targetBounds, targetPackage);
+    }
+
+    public void save(@Nullable Rect latestTargetBounds, @Nullable String latestTargetPackage){
         List<Plan> plans = LitePal.where("planName = ?",planName).find(Plan.class);
         if(plans != null && plans.size() >=1){
             LitePal.deleteAll(KeyMappingEntity.class, "planId = ?" , plans.get(0).getId().toString());
@@ -433,6 +460,20 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
             LitePal.deleteAll(CursorEntity.class, "planId = ?" , plans.get(0).getId().toString());
             LitePal.deleteAll(DialogEntity.class, "planId = ?" , plans.get(0).getId().toString());
             LitePal.deleteAll(AmplifyMappingEntity.class, "planId = ?" , plans.get(0).getId().toString());
+        }
+        // 更新方案记录的基准窗口与目标包名，后续窗口移动/缩放时以此自动换算
+        Integer planId = getOrCreatePlanId();
+        Rect saveRect = WindowCoordinateMapper.isValidRect(latestTargetBounds) ? latestTargetBounds : targetBounds;
+        String savePkg = (latestTargetPackage != null && !latestTargetPackage.isEmpty()) ? latestTargetPackage : targetPackage;
+        Plan plan = LitePal.find(Plan.class, planId);
+        if (plan != null) {
+            if (WindowCoordinateMapper.isValidRect(saveRect)) {
+                plan.setRefBounds(saveRect);
+            }
+            if (savePkg != null && !savePkg.isEmpty()) {
+                plan.setTargetPackage(savePkg);
+            }
+            plan.save();
         }
         // 保存单个按键
         saveTapEvent();
@@ -698,8 +739,12 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
             allView.add(view);
             eventType = entity.getEventType();
             dragView(view,"");
-            layoutParams.x = entity.getX() - layoutParams.width/2;
-            layoutParams.y = entity.getY() - layoutParams.height/2;
+            int itemSize = DensityUtil.dip2px(getContext(), 70);
+            layoutParams.width = itemSize;
+            layoutParams.height = itemSize;
+            int[] pos = WindowCoordinateMapper.mapPoint(entity.getX(), entity.getY(), refBounds, targetBounds);
+            layoutParams.x = pos[0] - layoutParams.width/2;
+            layoutParams.y = pos[1] - layoutParams.height/2;
             windowManager.addView(view,layoutParams);
             createTextListener(view,entity.getEventType());
         }
@@ -715,6 +760,7 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
             Plan plan = plans.get(0);
             curKeyMappingEntity = LitePal.where("planId = ?", plan.getId().toString()).find(AmplifyMappingEntity.class);
         }
+        int itemSize = DensityUtil.dip2px(getContext(), 70);
         for (AmplifyMappingEntity entity : curKeyMappingEntity){
             View view = LayoutInflater.from(getContext()).inflate(R.layout.modify_dialog_amplify, null, false);
             TextView modify_dialog_tap_click_edit = view.findViewById(R.id.modify_dialog_scale_edit);
@@ -724,10 +770,11 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
             allView.add(view);
             eventType = entity.getEventType();
             dragView(view,"");
-            layoutParams.width = 70;
-            layoutParams.height = 70;
-            layoutParams.x = entity.getX() - layoutParams.width/2;
-            layoutParams.y = entity.getY() - layoutParams.height/2;
+            layoutParams.width = itemSize;
+            layoutParams.height = itemSize;
+            int[] pos = WindowCoordinateMapper.mapPoint(entity.getX(), entity.getY(), refBounds, targetBounds);
+            layoutParams.x = pos[0] - layoutParams.width/2;
+            layoutParams.y = pos[1] - layoutParams.height/2;
             windowManager.addView(view,layoutParams);
             createTextListener(view,entity.getEventType());
         }
@@ -743,6 +790,7 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
             Plan plan = plans.get(0);
             curKeyMappingEntity = LitePal.where("planId = ?", plan.getId().toString()).find(ScaleMappingEntity.class);
         }
+        int itemSize = DensityUtil.dip2px(getContext(), 70);
         for (ScaleMappingEntity entity : curKeyMappingEntity){
             View view = LayoutInflater.from(getContext()).inflate(R.layout.modify_dialog_scale, null, false);
             TextView modify_dialog_tap_click_edit = view.findViewById(R.id.modify_dialog_scale_edit);
@@ -751,10 +799,11 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
             allView.add(view);
             eventType = entity.getEventType();
             dragView(view,"");
-            layoutParams.width = 70;
-            layoutParams.height = 70;
-            layoutParams.x = entity.getX() - layoutParams.width/2;
-            layoutParams.y = entity.getY() - layoutParams.height/2;
+            layoutParams.width = itemSize;
+            layoutParams.height = itemSize;
+            int[] pos = WindowCoordinateMapper.mapPoint(entity.getX(), entity.getY(), refBounds, targetBounds);
+            layoutParams.x = pos[0] - layoutParams.width/2;
+            layoutParams.y = pos[1] - layoutParams.height/2;
             windowManager.addView(view,layoutParams);
             createTextListener(view,entity.getEventType());
         }
@@ -762,8 +811,9 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
     }
 
     public void showDirectEvent(){
-        layoutParams.width = 80;
-        layoutParams.height = 100;
+        int directSize = DensityUtil.dip2px(getContext(), 96);
+        layoutParams.width = directSize;
+        layoutParams.height = directSize;
 
         List<DirectMappingEntity> directMappingEntities = new ArrayList<>();
         // 取出planId
@@ -786,8 +836,9 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
             allView.add(view);
             eventType = entity.getEventType();
             dragView(view,"");
-            layoutParams.x = entity.getX() - layoutParams.width/2;
-            layoutParams.y = entity.getY() - layoutParams.height/2;
+            int[] pos = WindowCoordinateMapper.mapPoint(entity.getX(), entity.getY(), refBounds, targetBounds);
+            layoutParams.x = pos[0] - layoutParams.width/2;
+            layoutParams.y = pos[1] - layoutParams.height/2;
             windowManager.addView(view,layoutParams);
             createTextListener(view,entity.getEventType());
         }
@@ -803,6 +854,8 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
             Plan plan = plans.get(0);
             curKeyMappingEntity = LitePal.where("planId = ?", plan.getId().toString()).find(DoubleClickMappingEntity.class);
         }
+        int itemW = DensityUtil.dip2px(getContext(), 80);
+        int itemH = DensityUtil.dip2px(getContext(), 70);
         for (DoubleClickMappingEntity entity : curKeyMappingEntity){
             View view = LayoutInflater.from(getContext()).inflate(R.layout.modify_dialog_double_click, null, false);
             TextView modify_dialog_tap_click_edit = view.findViewById(R.id.modify_dialog_double_click_edit);
@@ -813,10 +866,11 @@ public class ModifyDialog extends BaseServiceDialog implements View.OnClickListe
             allView.add(view);
             eventType = entity.getEventType();
             dragView(view,"");
-            layoutParams.width = 70;
-            layoutParams.height = 70;
-            layoutParams.x = entity.getX() - layoutParams.width/2;
-            layoutParams.y = entity.getY() - layoutParams.height/2;
+            layoutParams.width = itemW;
+            layoutParams.height = itemH;
+            int[] pos = WindowCoordinateMapper.mapPoint(entity.getX(), entity.getY(), refBounds, targetBounds);
+            layoutParams.x = pos[0] - layoutParams.width/2;
+            layoutParams.y = pos[1] - layoutParams.height/2;
             windowManager.addView(view,layoutParams);
             createTextListener(view,entity.getEventType());
         }

@@ -93,6 +93,10 @@ public class EventUtils {
         view.postDelayed(()-> DirectionController.getInstance().process(event, x,  y, eventType), 0);
     }
 
+    public static void diretClick(View view, KeyEvent event, int x, int y, Integer eventType, float swipeLength){
+        view.postDelayed(()-> DirectionController.getInstance().process(event, x, y, eventType, swipeLength), 0);
+    }
+
     public static void zoom(boolean zoomIn, float centerX, float centerY){
         zoom(zoomIn, centerX, centerY, 1f);
     }
@@ -265,6 +269,10 @@ public class EventUtils {
         }
 
         public synchronized void process(KeyEvent event,int x, int y,Integer eventType) {
+            process(event, x, y, eventType, swipeLength);
+        }
+
+        public synchronized void process(KeyEvent event, int x, int y, Integer eventType, float radius) {
 //            leftPressed = rightPressed = upPressed = downPressed = false;
             final Pointer curCenter = new Pointer(x, y);
             setCenter(curCenter);
@@ -298,7 +306,8 @@ public class EventUtils {
                                 0)
                 );
             } else {
-                final Pointer pointer = computeOffset(direct);
+                final float effectiveRadius = radius > 0f ? radius : swipeLength;
+                final Pointer pointer = computeOffset(direct, effectiveRadius);
                 executor.execute(()->processInnerOnce(prevDirection, curCenter, pointer, downTime, eventTime));
             }
         }
@@ -338,11 +347,11 @@ public class EventUtils {
             }
         }
 
-        private Pointer computeOffset(int direct) {
-            float horizental  =  (direct & DIRECTION_RIGHT) != 0 ? swipeLength :
-                    (direct & DIRECTION_LEFT) != 0 ? - swipeLength : 0;
-            float vertical  = (direct & DIRECTION_DOWN) != 0 ? swipeLength :
-                    (direct & DIRECTION_UP) != 0 ? - swipeLength : 0;
+        private Pointer computeOffset(int direct, float radius) {
+            float horizental  =  (direct & DIRECTION_RIGHT) != 0 ? radius :
+                    (direct & DIRECTION_LEFT) != 0 ? - radius : 0;
+            float vertical  = (direct & DIRECTION_DOWN) != 0 ? radius :
+                    (direct & DIRECTION_UP) != 0 ? - radius : 0;
             return new Pointer(horizental, vertical);
         }
 

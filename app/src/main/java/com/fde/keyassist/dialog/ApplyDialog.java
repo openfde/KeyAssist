@@ -7,6 +7,7 @@ import static org.litepal.LitePalApplication.getContext;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.PixelFormat;
+import android.graphics.Rect;
 import android.os.Build;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
@@ -18,6 +19,8 @@ import android.widget.ImageView;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
+import androidx.annotation.Nullable;
+
 import com.fde.keyassist.R;
 import com.fde.keyassist.entity.AmplifyMappingEntity;
 import com.fde.keyassist.entity.CursorEntity;
@@ -28,6 +31,8 @@ import com.fde.keyassist.entity.KeyMappingEntity;
 import com.fde.keyassist.entity.Plan;
 import com.fde.keyassist.entity.ScaleMappingEntity;
 import com.fde.keyassist.util.Constant;
+import com.fde.keyassist.util.DensityUtil;
+import com.fde.keyassist.util.WindowCoordinateMapper;
 
 import org.litepal.LitePal;
 
@@ -37,11 +42,30 @@ import java.util.List;
 
 public class ApplyDialog {
 
+    private static final class OverlayItem {
+        final View view;
+        final WindowManager.LayoutParams params;
+        final int rawX;
+        final int rawY;
+
+        OverlayItem(View view, WindowManager.LayoutParams params, int rawX, int rawY) {
+            this.view = view;
+            this.params = params;
+            this.rawX = rawX;
+            this.rawY = rawY;
+        }
+    }
+
     private String planName;
     private WindowManager windowManager;
     private android.view.WindowManager.LayoutParams params;
     private Context context;
     private List<View> allView = new ArrayList<>();
+    private final List<OverlayItem> overlayItems = new ArrayList<>();
+    private Rect refBounds;
+    private Rect currentBounds;
+    private boolean overlaysVisible = true;
+    private final int[] mappedPosBuf = new int[2];
 
     public ApplyDialog(String planName,Context context){
         this.planName = planName;
@@ -64,31 +88,88 @@ public class ApplyDialog {
 
     // 创建窗口参数
     public WindowManager.LayoutParams createLayoutParams(){
-        android.view.WindowManager.LayoutParams params = new android.view.WindowManager.LayoutParams();
-        params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        int size = DensityUtil.dip2px(context, 70);
+        return createItemLayoutParams(size, size);
+    }
+
+    private WindowManager.LayoutParams createItemLayoutParams(int width, int height) {
+        WindowManager.LayoutParams itemParams = new WindowManager.LayoutParams();
+        itemParams.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
                 | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
-                | android.view.WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-                | android.view.WindowManager.LayoutParams.FLAG_SCALED
-                | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR
-                | android.view.WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
+                | WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+                | WindowManager.LayoutParams.FLAG_LAYOUT_INSET_DECOR
+                | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN;
         if (Build.VERSION.SDK_INT >= 26) {
-            params.type = android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
+            itemParams.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
         } else {
-            params.type = android.view.WindowManager.LayoutParams.TYPE_SYSTEM_ALERT;
+            itemParams.type = WindowManager.LayoutParams.TYPE_SYSTEM_ALERT;
         }
-        params.format = PixelFormat.TRANSLUCENT;
-        params.type = android.view.WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
-        params.gravity = Gravity.TOP | Gravity.START;
-        params.width = 70;
-        params.height = 70;
-        return params;
+        itemParams.format = PixelFormat.TRANSLUCENT;
+        itemParams.gravity = Gravity.TOP | Gravity.START;
+        itemParams.width = width;
+        itemParams.height = height;
+        return itemParams;
+    }
+
+    public void setWindowBounds(@Nullable Rect refBounds, @Nullable Rect currentBounds) {
+        this.refBounds = refBounds != null ? new Rect(refBounds) : null;
+        this.currentBounds = currentBounds != null ? new Rect(currentBounds) : null;
+    }
+
+    public void setOverlaysVisible(boolean visible) {
+        this.overlaysVisible = visible;
+        int vis = visible ? View.VISIBLE : View.INVISIBLE;
+        for (OverlayItem item : overlayItems) {
+            if (item.view.getVisibility() != vis) {
+                item.view.setVisibility(vis);
+            }
+        }
+    }
+
+    /**
+     * 目标游戏窗口移动、缩放或显隐变化时实时更新所有按键提示浮标的位置与可见状态。
+     */
+    public void updateTargetWindow(@Nullable Rect refBounds, @Nullable Rect currentBounds, boolean visible) {
+        this.refBounds = refBounds != null ? new Rect(refBounds) : null;
+        if (currentBounds != null) {
+            this.currentBounds = new Rect(currentBounds);
+        }
+        this.overlaysVisible = visible;
+        int vis = visible ? View.VISIBLE : View.INVISIBLE;
+        for (OverlayItem item : overlayItems) {
+            if (item.view.getVisibility() != vis) {
+                item.view.setVisibility(vis);
+            }
+            if (!visible || !item.view.isAttachedToWindow()) {
+                continue;
+            }
+            WindowCoordinateMapper.mapPoint(item.rawX, item.rawY, this.refBounds, this.currentBounds, mappedPosBuf);
+            int nextX = mappedPosBuf[0] - item.params.width / 2;
+            int nextY = mappedPosBuf[1] - item.params.height / 2;
+            if (item.params.x != nextX || item.params.y != nextY) {
+                item.params.x = nextX;
+                item.params.y = nextY;
+                try {
+                    windowManager.updateViewLayout(item.view, item.params);
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
+        }
+    }
+
+    private void addOverlayView(View view, int width, int height, int rawX, int rawY) {
+        WindowManager.LayoutParams itemParams = createItemLayoutParams(width, height);
+        WindowCoordinateMapper.mapPoint(rawX, rawY, refBounds, currentBounds, mappedPosBuf);
+        itemParams.x = mappedPosBuf[0] - width / 2;
+        itemParams.y = mappedPosBuf[1] - height / 2;
+        view.setVisibility(overlaysVisible ? View.VISIBLE : View.INVISIBLE);
+        windowManager.addView(view, itemParams);
+        allView.add(view);
+        overlayItems.add(new OverlayItem(view, itemParams, rawX, rawY));
     }
 
     @SuppressLint("MissingInflatedId")
     public List<DirectMappingEntity> applyDirect(){
-        params.width = 80;
-        params.height = 100;
         List<DirectMappingEntity> directMappingEntities = new ArrayList<>();
         List<Plan> plans = LitePal.where("planName = ?",planName).find(Plan.class);
         if(plans != null && plans.size() >=1){
@@ -110,10 +191,8 @@ public class ApplyDialog {
             delete.setVisibility(View.GONE);
 //            TextView hint = view.findViewById(R.id.modify_dialog_direct_click_hint);
 //            hint.setVisibility(View.GONE);
-            params.x = entity.getX() - params.width/2;
-            params.y = entity.getY() - params.height/2;
-            windowManager.addView(view,params);
-            allView.add(view);
+            int directSize = DensityUtil.dip2px(context, 84);
+            addOverlayView(view, directSize, directSize, entity.getX(), entity.getY());
         }
         return directMappingEntities;
     }
@@ -127,17 +206,15 @@ public class ApplyDialog {
             Plan plan = plans.get(0);
             curKeyMappingEntity = LitePal.where("planId = ?", plan.getId().toString()).find(KeyMappingEntity.class);
         }
+        int itemSize = DensityUtil.dip2px(context, 70);
         for (KeyMappingEntity entity : curKeyMappingEntity){
             if(entity.getEventType() == Constant.TAP_CLICK_EVENT) {
                 View view = LayoutInflater.from(context).inflate(R.layout.apply_dialog_tap_click, null, false);
-                params.x = entity.getX() - params.width/2;
-                params.y = entity.getY() - params.height/2;
                 if(entity.getKeyValue() != null && !entity.getKeyValue().isEmpty()){
                     TextView apply_dialog_tap_click_edit = view.findViewById(R.id.apply_dialog_tap_click_edit);
                     apply_dialog_tap_click_edit.setText(entity.getKeyValue());
                 }
-                windowManager.addView(view,params);
-                allView.add(view);
+                addOverlayView(view, itemSize, itemSize, entity.getX(), entity.getY());
             }
 
         }
@@ -158,6 +235,7 @@ public class ApplyDialog {
             Plan plan = plans.get(0);
             curKeyMappingEntity = LitePal.where("planId = ?", plan.getId().toString()).find(ScaleMappingEntity.class);
         }
+        int itemSize = DensityUtil.dip2px(context, 70);
         for (ScaleMappingEntity entity : curKeyMappingEntity){
             if(entity.getEventType() == Constant.SCALE) {
                 View view = LayoutInflater.from(context).inflate(R.layout.modify_dialog_scale, null, false);
@@ -166,14 +244,11 @@ public class ApplyDialog {
                 TextView textView = view.findViewById(R.id.modify_dialog_scale_hint);
                 textView.setVisibility(View.GONE);
 
-                params.x = entity.getX() - params.width/2;
-                params.y = entity.getY() - params.height/2;
                 if(entity.getKeyValue() != null && !entity.getKeyValue().isEmpty()){
                     TextView apply_dialog_tap_click_edit = view.findViewById(R.id.modify_dialog_scale_edit);
                     apply_dialog_tap_click_edit.setText(entity.getKeyValue());
                 }
-                windowManager.addView(view,params);
-                allView.add(view);
+                addOverlayView(view, itemSize, itemSize, entity.getX(), entity.getY());
             }
 
         }
@@ -189,6 +264,7 @@ public class ApplyDialog {
             Plan plan = plans.get(0);
             curKeyMappingEntity = LitePal.where("planId = ?", plan.getId().toString()).find(AmplifyMappingEntity.class);
         }
+        int itemSize = DensityUtil.dip2px(context, 70);
         for (AmplifyMappingEntity entity : curKeyMappingEntity){
             if(entity.getEventType() == Constant.AMPLIFY) {
                 View view = LayoutInflater.from(context).inflate(R.layout.modify_dialog_amplify, null, false);
@@ -197,14 +273,11 @@ public class ApplyDialog {
                 TextView textView = view.findViewById(R.id.modify_dialog_scale_hint);
                 textView.setVisibility(View.GONE);
 
-                params.x = entity.getX() - params.width/2;
-                params.y = entity.getY() - params.height/2;
                 if(entity.getKeyValue() != null && !entity.getKeyValue().isEmpty()){
                     TextView apply_dialog_tap_click_edit = view.findViewById(R.id.modify_dialog_scale_edit);
                     apply_dialog_tap_click_edit.setText(entity.getKeyValue());
                 }
-                windowManager.addView(view,params);
-                allView.add(view);
+                addOverlayView(view, itemSize, itemSize, entity.getX(), entity.getY());
             }
 
         }
@@ -218,6 +291,7 @@ public class ApplyDialog {
             Plan plan = plans.get(0);
             curKeyMappingEntity = LitePal.where("planId = ?", plan.getId().toString()).find(DoubleClickMappingEntity.class);
         }
+        int itemSize = DensityUtil.dip2px(context, 70);
         for (DoubleClickMappingEntity entity : curKeyMappingEntity){
             if(entity.getEventType() == Constant.DOUBLE_CLICK_EVENT) {
                 View view = LayoutInflater.from(context).inflate(R.layout.modify_dialog_double_click, null, false);
@@ -231,14 +305,11 @@ public class ApplyDialog {
                 modify_dialog_double_click_down.setVisibility(View.GONE);
                 TextView modify_dialog_tap_click_hint = view.findViewById(R.id.modify_dialog_tap_click_hint);
                 modify_dialog_tap_click_hint.setVisibility(View.GONE);
-                params.x = entity.getX() - params.width/2;
-                params.y = entity.getY() - params.height/2;
                 if(entity.getKeyValue() != null && !entity.getKeyValue().isEmpty()){
                     TextView apply_dialog_tap_click_edit = view.findViewById(R.id.modify_dialog_double_click_edit);
                     apply_dialog_tap_click_edit.setText(entity.getKeyValue());
                 }
-                windowManager.addView(view,params);
-                allView.add(view);
+                addOverlayView(view, itemSize, itemSize, entity.getX(), entity.getY());
             }
 
         }
@@ -287,6 +358,7 @@ public class ApplyDialog {
             }
             allView.clear();
         }
+        overlayItems.clear();
 
 
 
